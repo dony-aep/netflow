@@ -12,14 +12,14 @@ Monitor de tráfico de red para Android. Kotlin, Jetpack Compose y Material 3 Ex
 ## Interfaz
 
 - Antes de escribir o revisar Compose, cargar la skill global `android-m3-expressive`.
-- `material3` sale de `compose-bom-alpha`, sin versión propia en el catálogo. Al subir el BOM, seguir la referencia de migración de esa skill y proponer los cambios antes de aplicarlos.
+- `material3` (1.5.0) sale del BOM estable `compose-bom`, sin versión propia en el catálogo. Al subir el BOM, seguir la referencia de migración de esa skill y proponer los cambios antes de aplicarlos.
 - Iconos: `Icons.*` solo para los que trae `material-icons-core`. El resto son vector drawables en `res/drawable/ic_<nombre>.xml`, usados con `ImageVector.vectorResource(R.drawable.ic_<nombre>)`. No añadir `material-icons-extended`.
 - Los textos de la interfaz van en español, escritos en el propio composable. No hay `strings.xml` que mantener.
 
 ## Código
 
 - `minSdk` es 26. Cualquier API posterior necesita una comprobación de `Build.VERSION.SDK_INT`; lint la exige con `NewApi`.
-- `compileSdk` es 37.1 porque lo piden las alphas de Compose. `targetSdk` sigue en 36.
+- `compileSdk` es 37.1 porque lo pide Compose UI 1.13. `targetSdk` sigue en 36.
 - Inyección de dependencias manual en `data/AppContainer.kt`. No añadir Hilt.
 - Room exporta el esquema a `app/schemas/`. Un cambio de esquema sube `version`, añade su migración y commitea el JSON generado.
 - En `NetFlowMonitorService`, el fallback a `WifiManager.connectionInfo` está deprecado a propósito: en muchos dispositivos es lo único que devuelve el SSID real. No quitarlo.
