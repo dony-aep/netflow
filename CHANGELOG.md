@@ -5,6 +5,35 @@ Todos los cambios relevantes de este proyecto se documentarán en este archivo.
 El formato está basado en [Keep a Changelog],
 y este proyecto sigue [Semantic Versioning].
 
+## [2.2.0] - 2026-12-29
+
+### Añadido
+
+- Test de velocidad: mide la bajada, la subida y la latencia de la conexión, por WiFi o datos móviles, y avisa si es lenta, inestable o tiene mucho retraso. Usa los servidores de M-Lab, que publica cada resultado junto con la dirección IP, así que la app pide permiso antes de la primera prueba. M-Lab admite 40 al día.
+- Historial de las pruebas de velocidad, con la media por WiFi y por datos móviles.
+- El historial muestra cuánto consumió cada app, el de cada día y el de este momento. Necesita el permiso «Acceso a datos de uso». En Android 8 y 9 solo cuenta el WiFi.
+- «Cerrar por completo», en Ajustes, detiene el monitoreo y cierra la app para que deje de ocupar memoria. Al abrirla de nuevo, el monitoreo vuelve a empezar.
+- Pantalla de Ayuda, que explica qué hace cada opción y qué significan bytes, bits y latencia.
+- Pantalla de Licencias, con las bibliotecas, las fuentes y los iconos que usa la app.
+- Política de privacidad, en `PRIVACY.md`.
+
+### Cambiado
+
+- Logo nuevo. En Android 12 o superior se dibuja al abrir la app.
+- Interfaz más limpia: los iconos van sin fondo, son todos de Lucide, y desaparecen las descripciones que repetían el título.
+- El inicio reúne en un solo bloque el consumo de hoy y el límite de datos móviles.
+- El tema se elige viendo una muestra de cada opción y se aplica al instante.
+- El límite mensual se define en una hoja con la cantidad y el día en que empieza el ciclo.
+- El consumo se mide cada segundo con la pantalla encendida y cada 15 con ella apagada, para gastar menos batería.
+- El historial ya no entra en la copia de seguridad en la nube de Android. Al pasar los datos de un teléfono a otro se sigue copiando.
+
+### Corregido
+
+- El consumo se contaba dos veces al usar una VPN o compartir internet. La corrección funciona desde Android 12, que permite medir cada red por separado.
+- Se perdía el tráfico de la medición que coincidía con la medianoche, y la app abierta a esa hora seguía mostrando el día anterior.
+- Si se detenía el monitoreo desde la notificación, volvía a arrancar al reiniciar el teléfono.
+- La notificación podía reaparecer justo después de detener el monitoreo.
+
 ## [2.1.1] - 2026-12-22
 
 ### Cambiado
@@ -168,6 +197,7 @@ y este proyecto sigue [Semantic Versioning].
 
 [Keep a Changelog]: https://keepachangelog.com/en/1.1.0/
 [Semantic Versioning]: https://semver.org/spec/v2.0.0.html
+[2.2.0]: https://github.com/dony-aep/netflow/compare/v2.1.1...v2.2.0
 [2.1.1]: https://github.com/dony-aep/netflow/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/dony-aep/netflow/compare/v2.0.4...v2.1.0
 [2.0.4]: https://github.com/dony-aep/netflow/compare/v2.0.3...v2.0.4
