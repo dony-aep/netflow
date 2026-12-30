@@ -29,11 +29,13 @@ Las capturas usan datos de demostración.
 
 ## Características principales
 
-- Velocidad de bajada y de subida en vivo, en bytes/s o bits/s.
+- Velocidad de bajada y de subida en vivo, en bytes/s o bits/s. Se mide cada segundo con la pantalla encendida y cada 15 con ella apagada.
 - Una figura que cambia de forma con la velocidad: casi redonda en reposo, ondulada cuando hay tráfico.
 - Notificación persistente con la velocidad dibujada en el icono. Se puede ocultar en la pantalla de bloqueo.
 - Consumo de hoy repartido entre WiFi y datos móviles.
 - Historial con calendario por mes y resúmenes de 7 días, 30 días y 3 meses.
+- Consumo por app, separado en WiFi y datos móviles: el de cada día y el de este momento, que se actualiza cada 15 segundos.
+- Cierre completo desde Ajustes: detiene el monitoreo y termina el proceso. Al abrir la app, el monitoreo vuelve a empezar.
 - Límite mensual de datos móviles con día de inicio de ciclo y aviso al superarlo.
 - Monitoreo en segundo plano con un servicio en primer plano. Si estaba activo, se retoma al reiniciar el teléfono.
 - Consulta de versiones nuevas en GitHub Releases desde la propia app.
@@ -49,7 +51,7 @@ Las capturas usan datos de demostración.
 | Estado | StateFlow + ViewModel |
 | Persistencia | Room + DataStore Preferences |
 | Concurrencia | Kotlin Coroutines |
-| Red | TrafficStats API + ConnectivityManager |
+| Red | TrafficStats, NetworkStatsManager y ConnectivityManager |
 | Actualizaciones | GitHub Releases API |
 | Build | Gradle KTS + KSP |
 
@@ -69,6 +71,7 @@ Las capturas usan datos de demostración.
 | `ACCESS_FINE_LOCATION` | Opcional | Leer el nombre de la red WiFi |
 | `ACCESS_BACKGROUND_LOCATION` (Android 10+) | Opcional | Seguir leyendo ese nombre con la app en segundo plano |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Opcional | Evitar que el sistema corte el servicio |
+| `PACKAGE_USAGE_STATS` | Opcional | Leer el consumo de cada app. Se activa en Ajustes del sistema, en «Acceso a datos de uso» |
 
 ### Otros permisos declarados
 
@@ -76,9 +79,11 @@ Las capturas usan datos de demostración.
 
 ## Privacidad
 
-- El consumo y los ajustes se guardan solo en el teléfono, en Room y DataStore.
+- El consumo se guarda solo en el teléfono, en Room. La copia de seguridad de Android no lo incluye, salvo al pasar los datos de un teléfono a otro.
+- Los ajustes se guardan en DataStore y sí entran en la copia de seguridad de Android.
 - La app se conecta a internet únicamente al abrir Actualizaciones, y lo hace a la API de GitHub para leer la última versión publicada.
 - La ubicación sirve para leer el nombre de la red WiFi, porque Android no lo entrega sin ese permiso. La app no la guarda ni la envía.
+- El consumo por app se lee del registro de Android mientras la app está abierta. NetFlow no lo guarda ni lo envía.
 - No lleva analíticas ni publicidad.
 
 ## Arquitectura
@@ -88,11 +93,12 @@ app/src/main/java/com/donyaep/netflow/
 ├── core/
 │   ├── monitoring/       # Servicio, contabilidad del tráfico, ciclo de facturación, arranque tras reinicio
 │   ├── notification/     # Notificación e icono de velocidad
+│   ├── usage/            # Acceso a datos de uso y velocidad por app
 │   └── update/           # Consulta a GitHub Releases
 ├── data/
-│   ├── local/            # Room, DataStore, TrafficStats
-│   ├── model/            # AppSettings, DailyUsage, TrafficSnapshot
-│   └── repository/       # Repositorios de ajustes, consumo diario y tráfico
+│   ├── local/            # Room, DataStore, TrafficStats, NetworkStatsManager
+│   ├── model/            # AppSettings, AppUsage, DailyUsage, TrafficSnapshot
+│   └── repository/       # Repositorios de ajustes, consumo diario, consumo por app y tráfico
 └── ui/
     ├── components/       # Figura de pulso, reparto WiFi/móvil y filas compartidas
     ├── navigation/       # NavHost y destinos
@@ -114,6 +120,10 @@ app/src/main/java/com/donyaep/netflow/
 - Verifica que la ubicación del sistema esté activada.
 - Confirma el permiso de ubicación y, para el segundo plano, la opción «Permitir todo el tiempo».
 - Revisa que la app no tenga restricciones de batería.
+
+### No deja activar el acceso a datos de uso
+
+Desde Android 15 el sistema puede bloquear este acceso en las apps instaladas con una APK. Abre la información de la app, toca el menú ⋮ y elige «Permitir ajustes restringidos».
 
 ### El servicio se detiene en segundo plano
 
@@ -163,3 +173,5 @@ keyPassword=...
 ## Licencia
 
 MIT. Ver [LICENSE](LICENSE).
+
+Las licencias de los iconos, las fuentes y las librerías están en [`app/src/main/res/raw`](app/src/main/res/raw) y en la app, en Acerca de > Licencias.

@@ -30,6 +30,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private var currentSettings: AppSettings = AppSettings()
     private var currentDailyUsage: DailyUsage = DailyUsage.empty(todayDate())
     private var cycleMobileBeforeToday: Long = 0L
+    private var autoStartPending = true
 
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
@@ -49,14 +50,16 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
         viewModelScope.launch {
             dailyUsageRepository.observeTodayUsage().collect { dailyUsage ->
+                val dayChanged = dailyUsage.date != currentDailyUsage.date
                 currentDailyUsage = dailyUsage
+                if (dayChanged) refreshCycleBase(currentSettings)
                 _uiState.updateFrom(MonitoringStateStore.state.value, currentSettings, currentDailyUsage, cycleMobileBeforeToday)
             }
         }
     }
 
     // Lo de hoy llega en vivo por currentDailyUsage, así que la consulta solo cubre los
-    // días anteriores del ciclo y se repite únicamente cuando cambian los ajustes.
+    // días anteriores del ciclo y se repite cuando cambian los ajustes o el día.
     private suspend fun refreshCycleBase(settings: AppSettings) {
         val today = LocalDate.now()
         val cycleStart = billingCycleStart(settings.billingCycleDay, today)
@@ -69,6 +72,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             0L
         }
     }
+
+    /**
+     * `true` solo la primera vez que se abre Inicio. Al volver desde otra pantalla no debe
+     * arrancar de nuevo un monitoreo que el usuario detuvo.
+     */
+    fun consumeAutoStart(): Boolean = autoStartPending.also { autoStartPending = false }
 
     fun resetTodayUsage() {
         viewModelScope.launch {
@@ -142,13 +151,12 @@ private fun AppSettings.toLimitBytes(): Long {
 }
 
 private fun AppSettings.toDataLimitSummary(): String {
-    if (!dataLimitEnabled) return "Sin límite configurado"
     val valStr = if (dataLimitValue == dataLimitValue.toLong().toDouble()) {
         dataLimitValue.toLong().toString()
     } else {
         "%.1f".format(dataLimitValue)
     }
-    return "$valStr ${dataLimitUnit.name} · día $billingCycleDay"
+    return "$valStr ${dataLimitUnit.name}"
 }
 
 private fun todayDate(): String =

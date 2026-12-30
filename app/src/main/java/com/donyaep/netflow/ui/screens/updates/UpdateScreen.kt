@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -26,9 +27,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -49,6 +47,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,8 +56,6 @@ import com.donyaep.netflow.R
 import com.donyaep.netflow.core.update.GitHubUpdateService
 import com.donyaep.netflow.core.update.ReleaseInfo
 import com.donyaep.netflow.core.update.UpdateCheckStatus
-import com.donyaep.netflow.ui.components.BUSY_DEGREES_PER_SECOND
-import com.donyaep.netflow.ui.components.CALM_DEGREES_PER_SECOND
 import com.donyaep.netflow.ui.components.PulseControlHeight
 import com.donyaep.netflow.ui.components.PulseLeadingShapes
 import com.donyaep.netflow.ui.components.PulseSingleShapes
@@ -90,7 +87,7 @@ fun UpdateScreen(
                 title = { Text("Actualizaciones") },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Volver")
+                        Icon(ImageVector.vectorResource(R.drawable.ic_arrow_left), contentDescription = "Volver")
                     }
                 },
                 windowInsets = WindowInsets(0),
@@ -122,12 +119,6 @@ fun UpdateScreen(
                             color = cs.error,
                         )
                     }
-                    Text(
-                        text = "NetFlow se publica en GitHub. Al descargar se abre la página de la versión " +
-                            "en tu navegador, y desde ahí bajas el APK.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = cs.onSurfaceVariant,
-                    )
                     release?.let { ReleaseDetails(release = it) }
                 }
             }
@@ -153,7 +144,7 @@ fun UpdateScreen(
                         )
                         Spacer(Modifier.width(12.dp))
                         Text(
-                            text = "Descargar v${release.version}",
+                            text = "Descargar en GitHub",
                             style = MaterialTheme.typography.titleMedium.copy(fontSize = 19.sp),
                         )
                     }
@@ -163,7 +154,7 @@ fun UpdateScreen(
                         modifier = Modifier.size(PulseControlHeight),
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Refresh,
+                            imageVector = ImageVector.vectorResource(R.drawable.ic_refresh_cw),
                             contentDescription = "Buscar de nuevo",
                             modifier = Modifier.size(26.dp),
                         )
@@ -178,7 +169,7 @@ fun UpdateScreen(
                             .height(PulseControlHeight),
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Refresh,
+                            imageVector = ImageVector.vectorResource(R.drawable.ic_refresh_cw),
                             contentDescription = null,
                             modifier = Modifier.size(22.dp),
                         )
@@ -195,9 +186,9 @@ fun UpdateScreen(
 }
 
 // ── Hero ──────────────────────────────────────────────────────────────────────
-// La versión va dentro de la forma: lisa cuando la app está al día, festoneada
-// y girando deprisa cuando hay una versión nueva, que desplaza la instalada a
-// la forma pequeña.
+// La versión va dentro de la forma: lisa cuando la app está al día, girando
+// mientras busca y festoneada cuando hay una versión nueva, que desplaza la
+// instalada a la forma pequeña.
 @Composable
 private fun UpdateHero(state: UpdateUiState, release: ReleaseInfo?, failed: Boolean) {
     val cs = MaterialTheme.colorScheme
@@ -231,37 +222,26 @@ private fun UpdateHero(state: UpdateUiState, release: ReleaseInfo?, failed: Bool
         animationSpec = motionScheme.slowEffectsSpec(),
         label = "updateContent",
     )
-    val rotation = rememberPulseRotation(
-        when {
-            failed -> 0f
-            release != null || checking -> BUSY_DEGREES_PER_SECOND
-            else -> CALM_DEGREES_PER_SECOND
-        },
-    )
+    val rotation = rememberPulseRotation(running = checking)
 
     val label: String
     val version: String
-    val note: String
     when {
         checking -> {
             label = "Buscando…"
             version = "v${state.currentVersion}"
-            note = "Consultando GitHub"
         }
         release != null -> {
             label = "Versión nueva"
             version = "v${release.version}"
-            note = "Lista para descargar"
         }
         failed -> {
             label = "No se pudo comprobar"
             version = "v${state.currentVersion}"
-            note = "Es la que tienes instalada"
         }
         else -> {
             label = "Estás al día"
             version = "v${state.currentVersion}"
-            note = "Es la última publicada"
         }
     }
 
@@ -272,7 +252,12 @@ private fun UpdateHero(state: UpdateUiState, release: ReleaseInfo?, failed: Bool
     ) {
         val big = (maxWidth * 0.78f).coerceAtMost(320.dp)
         val small = big * 0.44f
-        val start = (maxWidth - big * 0.727f - small) / 2
+        // Sola, la forma grande va centrada; con la pequeña, el par ocupa el centro.
+        val start by animateDpAsState(
+            targetValue = if (release != null) (maxWidth - big * 0.727f - small) / 2 else (maxWidth - big) / 2,
+            animationSpec = motionScheme.defaultSpatialSpec(),
+            label = "updateStart",
+        )
 
         Box(
             modifier = Modifier
@@ -281,7 +266,7 @@ private fun UpdateHero(state: UpdateUiState, release: ReleaseInfo?, failed: Bool
         ) {
             Box(
                 modifier = Modifier
-                    .offset(x = start)
+                    .offset { IntOffset(start.roundToPx(), 0) }
                     .size(big),
                 contentAlignment = Alignment.Center,
             ) {
@@ -313,7 +298,6 @@ private fun UpdateHero(state: UpdateUiState, release: ReleaseInfo?, failed: Bool
                         color = content,
                         maxLines = 1,
                     )
-                    Text(note, style = MaterialTheme.typography.bodyMedium, color = content)
                 }
             }
 
@@ -323,7 +307,7 @@ private fun UpdateHero(state: UpdateUiState, release: ReleaseInfo?, failed: Bool
                     fadeIn(animationSpec = motionScheme.defaultEffectsSpec()),
                 exit = scaleOut(animationSpec = motionScheme.fastSpatialSpec()) +
                     fadeOut(animationSpec = motionScheme.fastEffectsSpec()),
-                modifier = Modifier.offset(x = start + big * 0.727f, y = big * 0.773f),
+                modifier = Modifier.offset { IntOffset((start + big * 0.727f).roundToPx(), (big * 0.773f).roundToPx()) },
             ) {
                 Box(
                     modifier = Modifier

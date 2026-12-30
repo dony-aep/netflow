@@ -7,13 +7,15 @@ Monitor de tráfico de red para Android. Kotlin, Jetpack Compose y Material 3 Ex
 - Compilar: `./gradlew :app:compileDebugKotlin`
 - Lint: `./gradlew :app:lintDebug`. Debe terminar con 0 errores.
 - Release: `./gradlew :app:assembleRelease`. Firma con `app/key.properties`; si falta, usa la clave de debug sin avisar.
-- No hay pruebas propias, solo las de la plantilla. Un cambio se verifica compilando, pasando lint y probándolo en un dispositivo.
+- Pruebas: `./gradlew :app:testDebugUnitTest`. Cubren el conteo de tráfico, la velocidad por app y el ciclo del límite, no la interfaz. Un cambio se verifica con ellas, pasando lint y probándolo en un dispositivo.
 
 ## Interfaz
 
 - Antes de escribir o revisar Compose, cargar la skill global `android-m3-expressive`.
 - `material3` (1.5.0) sale del BOM estable `compose-bom`, sin versión propia en el catálogo. Al subir el BOM, seguir la referencia de migración de esa skill y proponer los cambios antes de aplicarlos.
-- Iconos: `Icons.*` solo para los que trae `material-icons-core`. El resto son vector drawables en `res/drawable/ic_<nombre>.xml`, usados con `ImageVector.vectorResource(R.drawable.ic_<nombre>)`. No añadir `material-icons-extended`.
+- Iconos: salvo el del launcher y el de la notificación, todos son de Lucide (1.96.0), convertidos a vector drawable en `res/drawable/ic_<nombre_en_lucide>.xml` con trazo de 2 y sin relleno, y usados con `ImageVector.vectorResource(R.drawable.ic_<nombre>)`. Solo `ic_play` e `ic_square` van rellenos. No añadir `material-icons-core` ni `material-icons-extended`.
+- Los iconos van solos, sin una forma de color detrás.
+- Al añadir una dependencia, una fuente o un juego de iconos, sumarlo a la lista de `ui/screens/about/LicensesScreen.kt`.
 - Los textos de la interfaz van en español, escritos en el propio composable. No hay `strings.xml` que mantener.
 
 ## Código

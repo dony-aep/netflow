@@ -6,10 +6,19 @@ import androidx.lifecycle.viewModelScope
 import com.donyaep.netflow.NetFlowApplication
 import com.donyaep.netflow.core.monitoring.TrafficFormatter
 import com.donyaep.netflow.data.model.DailyUsage
+import com.donyaep.netflow.data.model.SpeedUnit
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -45,12 +54,6 @@ data class HistorySummaryUiState(
     val peakValueLabel: String = "",
 )
 
-data class HistoryComparisonUiState(
-    val label: String,
-    val valueLabel: String,
-    val fraction: Float,
-)
-
 data class HistoryCalendarDay(
     val dayOfMonth: Int,
     val hasData: Boolean,
@@ -80,19 +83,33 @@ data class HistoryUiState(
         wifiLabel = TrafficFormatter.formatBytes(0),
         mobileLabel = TrafficFormatter.formatBytes(0),
     ),
-    val comparisons: List<HistoryComparisonUiState> = emptyList(),
     val items: List<HistoryItemUiState> = emptyList(),
     val calendarDays: Map<Int, HistoryCalendarDay> = emptyMap(),
 )
 
 class HistoryViewModel(application: Application) : AndroidViewModel(application) {
-    private val repository = (application as NetFlowApplication).appContainer.dailyUsageRepository
+    private val appContainer = (application as NetFlowApplication).appContainer
+    private val repository = appContainer.dailyUsageRepository
+    private val appUsageRepository = appContainer.appUsageRepository
     private var allEntries: List<DailyUsage> = emptyList()
     private var selectedFilter: HistoryFilter = HistoryFilter.ByMonth
     private var selectedMonth: YearMonth = YearMonth.now()
 
     private val _uiState = MutableStateFlow(HistoryUiState())
     val uiState: StateFlow<HistoryUiState> = _uiState.asStateFlow()
+
+    private val usageAccess = MutableStateFlow(appUsageRepository.hasAccess())
+
+    /** Apps que usan la red ahora. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val liveApps: StateFlow<AppUsageUiState> = usageAccess
+        .flatMapLatest { granted -> if (granted) observeLiveApps() else flowOf(AppUsageUiState.NoAccess) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), lastLiveApps())
+
+    private val _dayApps = MutableStateFlow<AppUsageUiState>(AppUsageUiState.Loading())
+    val dayApps: StateFlow<AppUsageUiState> = _dayApps.asStateFlow()
+    private var dayAppsJob: Job? = null
+    private var openDay: LocalDate? = null
 
     init {
         // El primer estado sale de lo que el repositorio ya tiene en memoria, para que la
@@ -107,6 +124,48 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
                 refreshUiState()
             }
         }
+    }
+
+    /** El acceso se concede en Ajustes, así que hay que volver a mirarlo al regresar. */
+    fun refreshUsageAccess() {
+        val granted = appUsageRepository.hasAccess()
+        if (granted == usageAccess.value) return
+        usageAccess.value = granted
+        openDay?.let(::openDayApps)
+    }
+
+    fun openDayApps(date: LocalDate) {
+        openDay = date
+        dayAppsJob?.cancel()
+        if (!usageAccess.value) {
+            _dayApps.value = AppUsageUiState.NoAccess
+            return
+        }
+        _dayApps.value = AppUsageUiState.Loading()
+        dayAppsJob = viewModelScope.launch {
+            _dayApps.value = appUsageRepository.getUsageOn(date).toDayState()
+        }
+    }
+
+    fun closeDayApps() {
+        openDay = null
+        dayAppsJob?.cancel()
+    }
+
+    private fun observeLiveApps(): Flow<AppUsageUiState> =
+        combine(
+            appUsageRepository.liveUsage,
+            appContainer.settingsRepository.settings.filterNotNull(),
+        ) { usage, settings ->
+            usage.toLiveState(useBits = settings.speedUnit == SpeedUnit.BitsPerSecond)
+        }
+
+    // Lo que Inicio ya haya medido, para que la fila entre con datos desde el primer cuadro.
+    private fun lastLiveApps(): AppUsageUiState {
+        if (!usageAccess.value) return AppUsageUiState.NoAccess
+        val useBits = appContainer.settingsRepository.settings.value?.speedUnit == SpeedUnit.BitsPerSecond
+        return appUsageRepository.liveUsage.replayCache.lastOrNull()?.toLiveState(useBits)
+            ?: AppUsageUiState.Loading()
     }
 
     fun selectFilter(filter: HistoryFilter) {
@@ -197,13 +256,6 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
                     },
                     peakValueLabel = peakEntry?.let { entry -> TrafficFormatter.formatBytes(entry.totalBytes) }.orEmpty(),
                 ),
-                comparisons = filteredEntries.take(7).map { entry ->
-                    HistoryComparisonUiState(
-                        label = LocalDate.parse(entry.date).format(shortDayFormatter),
-                        valueLabel = TrafficFormatter.formatBytes(entry.totalBytes),
-                        fraction = (entry.totalBytes.toFloat() / maxTotal.toFloat()).coerceIn(0f, 1f),
-                    )
-                },
                 items = filteredEntries.map { entry ->
                     HistoryItemUiState(
                         date = LocalDate.parse(entry.date).format(dayFormatter),
@@ -223,7 +275,6 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
 
     companion object {
         private val dayFormatter = DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.forLanguageTag("es-ES"))
-        private val shortDayFormatter = DateTimeFormatter.ofPattern("dd MMM", Locale.forLanguageTag("es-ES"))
 
         fun formatCompact(bytes: Long): String = when {
             bytes >= 1_073_741_824L -> "${ "%.1f".format(bytes / 1_073_741_824.0) }G"

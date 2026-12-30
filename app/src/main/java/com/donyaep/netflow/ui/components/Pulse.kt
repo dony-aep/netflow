@@ -6,11 +6,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,18 +19,18 @@ import androidx.compose.material3.ButtonShapes
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonShapes
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.toPath
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +50,7 @@ import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.star
 import com.donyaep.netflow.R
+import com.donyaep.netflow.ui.theme.AppCodeFontFamily
 import kotlin.coroutines.coroutineContext
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -58,8 +60,7 @@ import kotlin.coroutines.coroutineContext
 // un círculo a una cookie festoneada según un nivel de 0 a 1.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const val CALM_DEGREES_PER_SECOND = 360f / 140f
-const val BUSY_DEGREES_PER_SECOND = 360f / 48f
+private const val DEGREES_PER_SECOND = 360f / 48f
 
 // Casi un círculo, pero con los mismos vértices que la cookie a la que se
 // transforma: partiendo de un círculo liso los lóbulos crecían desiguales.
@@ -96,18 +97,21 @@ fun Modifier.pulseShape(
     }
 }
 
-/** Ángulo que avanza a [degreesPerSecond], para leerlo dentro de `graphicsLayer`. */
+/**
+ * Ángulo que avanza mientras [running], para leerlo dentro de `graphicsLayer`. Obliga a dibujar
+ * todos los fotogramas y en un teléfono modesto ocupa un núcleo entero: solo para esperas cortas.
+ */
 @Composable
-fun rememberPulseRotation(degreesPerSecond: Float): FloatState {
+fun rememberPulseRotation(running: Boolean): FloatState {
     val rotation = remember { mutableFloatStateOf(0f) }
-    val speed by rememberUpdatedState(degreesPerSecond)
-    LaunchedEffect(Unit) {
+    LaunchedEffect(running) {
+        if (!running) return@LaunchedEffect
         // Con las animaciones del sistema desactivadas la forma se queda quieta.
         if (coroutineContext[MotionDurationScale]?.scaleFactor == 0f) return@LaunchedEffect
         var last = withFrameNanos { it }
         while (true) {
             val now = withFrameNanos { it }
-            rotation.floatValue = (rotation.floatValue + (now - last) / 1e9f * speed) % 360f
+            rotation.floatValue = (rotation.floatValue + (now - last) / 1e9f * DEGREES_PER_SECOND) % 360f
             last = now
         }
     }
@@ -133,6 +137,65 @@ val PulseSingleShapes = ButtonShapes(
 )
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Bloques conectados
+//
+// Cifras agrupadas en bloques casi pegados. Solo se redondean del todo las
+// esquinas que dan al exterior del grupo.
+// ─────────────────────────────────────────────────────────────────────────────
+
+fun tileShape(
+    topStart: Boolean = false,
+    topEnd: Boolean = false,
+    bottomStart: Boolean = false,
+    bottomEnd: Boolean = false,
+): Shape {
+    fun corner(outer: Boolean) = if (outer) 24.dp else 6.dp
+    return RoundedCornerShape(corner(topStart), corner(topEnd), corner(bottomEnd), corner(bottomStart))
+}
+
+@Composable
+fun PulseTile(
+    shape: Shape,
+    modifier: Modifier = Modifier,
+    container: Color = MaterialTheme.colorScheme.surfaceContainer,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(
+        shape = shape,
+        color = container,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp), content = content)
+    }
+}
+
+/** Bloque con una sola cifra. */
+@Composable
+fun StatTile(
+    icon: ImageVector,
+    label: String,
+    value: String,
+    shape: Shape,
+    modifier: Modifier = Modifier,
+) {
+    val cs = MaterialTheme.colorScheme
+    PulseTile(shape = shape, modifier = modifier) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(icon, contentDescription = null, tint = cs.onSurfaceVariant, modifier = Modifier.size(16.dp))
+            Text(text = label, style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
+        }
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium.copy(fontFamily = AppCodeFontFamily),
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Reparto WiFi / datos móviles
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -150,32 +213,50 @@ fun NetworkSplit(
     val cs = MaterialTheme.colorScheme
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (wifiShare != null) {
-            // Cada tramo conserva un mínimo visible aunque su parte sea casi cero.
+            // Un tramo con consumo conserva un mínimo visible; uno sin consumo no se dibuja.
+            val hasWifi = wifiShare > 0f
+            val hasMobile = wifiShare < 1f
             val wifiWeight = wifiShare.coerceIn(0.04f, 0.96f)
+            val wifiEnd = if (hasMobile) 4.dp else 10.dp
+            val mobileStart = if (hasWifi) 4.dp else 10.dp
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(20.dp),
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .weight(wifiWeight)
-                        .fillMaxSize()
-                        .background(
-                            cs.secondary,
-                            RoundedCornerShape(topStart = 10.dp, bottomStart = 10.dp, topEnd = 4.dp, bottomEnd = 4.dp),
-                        ),
-                )
-                Box(
-                    modifier = Modifier
-                        .weight(1f - wifiWeight)
-                        .fillMaxSize()
-                        .background(
-                            cs.tertiary,
-                            RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 10.dp, bottomEnd = 10.dp),
-                        ),
-                )
+                if (hasWifi) {
+                    Box(
+                        modifier = Modifier
+                            .weight(wifiWeight)
+                            .fillMaxSize()
+                            .background(
+                                cs.secondary,
+                                RoundedCornerShape(
+                                    topStart = 10.dp,
+                                    bottomStart = 10.dp,
+                                    topEnd = wifiEnd,
+                                    bottomEnd = wifiEnd,
+                                ),
+                            ),
+                    )
+                }
+                if (hasMobile) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f - wifiWeight)
+                            .fillMaxSize()
+                            .background(
+                                cs.tertiary,
+                                RoundedCornerShape(
+                                    topStart = mobileStart,
+                                    bottomStart = mobileStart,
+                                    topEnd = 10.dp,
+                                    bottomEnd = 10.dp,
+                                ),
+                            ),
+                    )
+                }
             }
         }
         Row(
@@ -201,75 +282,49 @@ fun NetworkSplit(
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * Fila con el icono dentro de una forma. A la derecha va [trailing] o, si no,
- * [value]; sin ninguno de los dos, una flecha. [selected] la marca como la
- * opción elegida dentro de un grupo. Dentro de una hoja inferior conviene un
- * [container] más claro, porque el de por defecto se confunde con el fondo.
+ * Fila [index] de un grupo de [count]. Sin [trailing] lleva una flecha a la derecha. [selected]
+ * la marca como la opción elegida del grupo. Dentro de una hoja inferior conviene otro
+ * [container], porque el de por defecto se confunde con el fondo.
  */
 @Composable
 fun PulseRow(
     onClick: () -> Unit,
-    shape: Shape,
+    index: Int,
+    count: Int,
     icon: ImageVector,
     title: String,
     modifier: Modifier = Modifier,
     supporting: String? = null,
-    value: String? = null,
     selected: Boolean = false,
     container: Color = MaterialTheme.colorScheme.surfaceContainer,
     trailing: @Composable (() -> Unit)? = null,
 ) {
     val cs = MaterialTheme.colorScheme
-    Surface(
+    SegmentedListItem(
+        selected = selected,
         onClick = onClick,
-        shape = shape,
-        color = if (selected) cs.secondaryContainer else container,
+        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
         modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        colors = ListItemDefaults.segmentedColors(
+            containerColor = container,
+            selectedContainerColor = cs.secondaryContainer,
+            selectedContentColor = cs.onSecondaryContainer,
+            selectedLeadingContentColor = cs.onSecondaryContainer,
+            selectedTrailingContentColor = cs.onSecondaryContainer,
+        ),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+        leadingContent = { Icon(icon, contentDescription = null) },
+        supportingContent = supporting?.let { { Text(it) } },
+        trailingContent = trailing ?: {
+            Icon(
+                imageVector = ImageVector.vectorResource(R.drawable.ic_chevron_right),
+                contentDescription = null,
+                tint = cs.outline,
+                modifier = Modifier.size(20.dp),
+            )
+        },
     ) {
-        Row(
-            modifier = Modifier
-                .heightIn(min = 68.dp)
-                .padding(start = 14.dp, end = 18.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .pulseShape(
-                        morph = rememberCookie9Morph(),
-                        level = { 1f },
-                        color = { if (selected) cs.primary else cs.secondaryContainer },
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = if (selected) cs.onPrimary else cs.onSecondaryContainer,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                supporting?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                }
-            }
-            when {
-                trailing != null -> trailing()
-                value != null -> Text(
-                    text = value,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = cs.primary,
-                )
-                else -> Icon(
-                    imageVector = ImageVector.vectorResource(R.drawable.ic_chevron_right),
-                    contentDescription = null,
-                    tint = cs.outline,
-                )
-            }
-        }
+        Text(title)
     }
 }

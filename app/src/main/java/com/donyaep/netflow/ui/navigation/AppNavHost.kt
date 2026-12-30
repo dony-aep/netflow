@@ -11,7 +11,9 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.donyaep.netflow.ui.screens.about.AboutScreen
+import com.donyaep.netflow.ui.screens.about.LicensesScreen
 import com.donyaep.netflow.ui.screens.advanced.AdvancedSettingsScreen
+import com.donyaep.netflow.ui.screens.help.HelpScreen
 import com.donyaep.netflow.ui.screens.history.HistoryScreen
 import com.donyaep.netflow.ui.screens.home.HomeRoute
 import com.donyaep.netflow.ui.screens.settings.SettingsScreen
@@ -56,6 +58,7 @@ fun AppNavHost(
             SettingsScreen(
                 onNavigateBack = { navController.navigateUp() },
                 onOpenAdvanced = { navController.navigate(AppDestination.AdvancedSettings.route) },
+                onOpenHelp = { navController.navigate(AppDestination.Help.route) },
                 onOpenAbout = { navController.navigate(AppDestination.About.route) },
                 onOpenUpdates = { navController.navigate(AppDestination.Updates.route) },
             )
@@ -65,8 +68,19 @@ fun AppNavHost(
                 onNavigateBack = { navController.navigateUp() },
             )
         }
+        composable(AppDestination.Help.route) {
+            HelpScreen(
+                onNavigateBack = { navController.navigateUp() },
+            )
+        }
         composable(AppDestination.About.route) {
             AboutScreen(
+                onNavigateBack = { navController.navigateUp() },
+                onOpenLicenses = { navController.navigate(AppDestination.Licenses.route) },
+            )
+        }
+        composable(AppDestination.Licenses.route) {
+            LicensesScreen(
                 onNavigateBack = { navController.navigateUp() },
             )
         }

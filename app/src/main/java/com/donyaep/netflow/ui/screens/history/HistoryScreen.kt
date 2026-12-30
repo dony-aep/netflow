@@ -2,6 +2,8 @@
 
 package com.donyaep.netflow.ui.screens.history
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,29 +18,28 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,12 +53,16 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.graphics.shapes.Morph
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.donyaep.netflow.R
 import com.donyaep.netflow.ui.components.NetworkSplit
 import com.donyaep.netflow.ui.components.PulseRow
@@ -65,30 +70,18 @@ import com.donyaep.netflow.ui.components.pulseShape
 import com.donyaep.netflow.ui.components.rememberCookie12Morph
 import com.donyaep.netflow.ui.components.rememberCookie9Morph
 import com.donyaep.netflow.ui.theme.AppCodeFontFamily
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 // ── Shapes ──────────────────────────────────────────────────────────────────
-private val topShape    = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
-private val midShape    = RoundedCornerShape(4.dp)
-private val bottomShape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 28.dp, bottomEnd = 28.dp)
-private val singleShape = RoundedCornerShape(28.dp)
 
-private fun segmentShapes(size: Int): List<RoundedCornerShape> {
-    if (size == 1) return listOf(singleShape)
-    return List(size) { i ->
-        when (i) {
-            0        -> topShape
-            size - 1 -> bottomShape
-            else     -> midShape
-        }
-    }
+private val SectionGap = 16.dp
+
+private fun LazyListScope.section(content: @Composable () -> Unit) = item {
+    Spacer(Modifier.height(SectionGap))
+    content()
 }
 
 // ── Screen ───────────────────────────────────────────────────────────────────
@@ -99,9 +92,17 @@ fun HistoryScreen(
     viewModel: HistoryViewModel = viewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val liveApps by viewModel.liveApps.collectAsStateWithLifecycle()
+    val dayApps by viewModel.dayApps.collectAsStateWithLifecycle()
     val cs = MaterialTheme.colorScheme
     var showFilterSheet by remember { mutableStateOf(false) }
+    var showLiveAppsSheet by remember { mutableStateOf(false) }
     var detailState by remember { mutableStateOf<Pair<Int, HistoryCalendarDay?>?>(null) }
+
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshUsageAccess()
+        onPauseOrDispose {}
+    }
 
     Scaffold(
         modifier = modifier,
@@ -116,12 +117,18 @@ fun HistoryScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Volver")
+                        Icon(ImageVector.vectorResource(R.drawable.ic_arrow_left), contentDescription = "Volver")
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showFilterSheet = true }) {
-                        Icon(ImageVector.vectorResource(R.drawable.ic_filter_list), contentDescription = "Filtrar", tint = cs.primary)
+                    FilledTonalIconButton(
+                        onClick = { showFilterSheet = true },
+                        shapes = IconButtonDefaults.shapes(),
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .size(IconButtonDefaults.smallContainerSize(IconButtonDefaults.IconButtonWidthOption.Wide)),
+                    ) {
+                        Icon(ImageVector.vectorResource(R.drawable.ic_list_filter), contentDescription = "Filtrar")
                     }
                 },
                 windowInsets = WindowInsets(0),
@@ -137,14 +144,14 @@ fun HistoryScreen(
                 end = 16.dp,
                 bottom = innerPadding.calculateBottomPadding() + 24.dp,
             ),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             // ── Resumen ──────────────────────────────────────────────────
             item { HistoryHero(summary = uiState.summary) }
+            section { LiveAppsRow(state = liveApps, onClick = { showLiveAppsSheet = true }) }
 
             if (uiState.selectedFilter == HistoryFilter.ByMonth) {
                 // ── Navegador de mes ─────────────────────────────────────
-                item {
+                section {
                     MonthNavigator(
                         monthLabel = uiState.monthLabel,
                         canGoNext  = uiState.canGoToNextMonth,
@@ -153,19 +160,22 @@ fun HistoryScreen(
                     )
                 }
                 // ── Calendario ───────────────────────────────────────────
-                item {
+                section {
                     MonthCalendar(
                         daysInMonth       = uiState.daysInMonth,
                         firstWeekday      = uiState.firstWeekdayOfMonth,
                         calendarDays      = uiState.calendarDays,
                         selectedYearMonth = uiState.selectedYearMonth,
-                        onDayClick        = { day, data -> detailState = day to data },
+                        onDayClick        = { day, data ->
+                            viewModel.openDayApps(uiState.selectedYearMonth.atDay(day))
+                            detailState = day to data
+                        },
                         onPrevious        = viewModel::previousMonth,
                         onNext            = viewModel::nextMonth,
                     )
                 }
                 uiState.summary.peakDayLabel?.let { peakDay ->
-                    item {
+                    section {
                         Text(
                             text = buildAnnotatedString {
                                 append("$peakDay fue tu día más alto, con ")
@@ -187,9 +197,12 @@ fun HistoryScreen(
             } else {
                 // ── Lista de días ─────────────────────────────────────────
                 if (uiState.items.isEmpty()) {
-                    item { HistoryEmptyState() }
+                    section { HistoryEmptyState() }
                 } else {
-                    item { HistoryDayList(items = uiState.items) }
+                    itemsIndexed(uiState.items, key = { _, item -> item.date }) { index, item ->
+                        Spacer(Modifier.height(if (index == 0) SectionGap else ListItemDefaults.SegmentedGap))
+                        HistoryDayRow(item = item, index = index, count = uiState.items.size)
+                    }
                 }
             }
         }
@@ -204,13 +217,18 @@ fun HistoryScreen(
         )
     }
 
+    if (showLiveAppsSheet) {
+        LiveAppsSheet(state = liveApps, onDismiss = { showLiveAppsSheet = false })
+    }
+
     // ── Day Detail Sheet ──────────────────────────────────────────────────
     detailState?.let { (day, data) ->
         DayDetailSheet(
             dayOfMonth        = day,
             data              = data,
+            apps              = dayApps,
             selectedYearMonth = uiState.selectedYearMonth,
-            onDismiss         = { detailState = null },
+            onDismiss         = { viewModel.closeDayApps(); detailState = null },
         )
     }
 }
@@ -305,11 +323,11 @@ private fun MonthNavigator(monthLabel: String, canGoNext: Boolean, onPrevious: (
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         IconButton(onClick = onPrevious) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Mes anterior")
+            Icon(ImageVector.vectorResource(R.drawable.ic_arrow_left), contentDescription = "Mes anterior")
         }
         Text(text = monthLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         IconButton(onClick = onNext, enabled = canGoNext) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = "Mes siguiente")
+            Icon(ImageVector.vectorResource(R.drawable.ic_arrow_right), contentDescription = "Mes siguiente")
         }
     }
 }
@@ -454,29 +472,25 @@ private fun DayCell(
 
 // ── Day List (period view) ────────────────────────────────────────────────────
 @Composable
-private fun HistoryDayList(items: List<HistoryItemUiState>) {
+private fun HistoryDayRow(item: HistoryItemUiState, index: Int, count: Int) {
     val cs = MaterialTheme.colorScheme
-    val shapes = segmentShapes(items.size)
-    Column {
-        items.forEachIndexed { index, item ->
-            if (index > 0) Spacer(Modifier.height(2.dp))
-            Surface(color = cs.surfaceContainerHigh, shape = shapes[index], modifier = Modifier.fillMaxWidth()) {
-                ListItem(
-                    supportingContent = { Text("WiFi: ${item.wifiLabel}  ·  Móvil: ${item.mobileLabel}") },
-                    trailingContent   = {
-                        Text(
-                            item.totalLabel,
-                            style = MaterialTheme.typography.titleMedium.copy(fontFamily = AppCodeFontFamily),
-                            fontWeight = FontWeight.Bold,
-                            color = cs.primary,
-                        )
-                    },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                ) {
-                    Text(item.date, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
+    SegmentedListItem(
+        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        colors = ListItemDefaults.segmentedColors(containerColor = cs.surfaceContainer),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+        supportingContent = { Text("WiFi ${item.wifiLabel} · Móvil ${item.mobileLabel}") },
+        trailingContent = {
+            Text(
+                item.totalLabel,
+                style = MaterialTheme.typography.titleMedium.copy(fontFamily = AppCodeFontFamily),
+                fontWeight = FontWeight.Bold,
+                color = cs.primary,
+            )
+        },
+    ) {
+        Text(item.date)
     }
 }
 
@@ -490,7 +504,7 @@ private fun HistoryEmptyState() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(ImageVector.vectorResource(R.drawable.ic_bar_chart), contentDescription = null, tint = cs.onSurfaceVariant, modifier = Modifier.size(32.dp))
+            Icon(ImageVector.vectorResource(R.drawable.ic_chart_column), contentDescription = null, tint = cs.onSurfaceVariant, modifier = Modifier.size(32.dp))
             Text("Sin datos para este rango", style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant)
         }
     }
@@ -504,56 +518,38 @@ private fun HistoryFilterSheet(
     onDismiss: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        ),
+    ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).navigationBarsPadding(),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text("Período", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                TextButton(
-                    onClick = { onSelect(HistoryFilter.ByMonth) },
-                    enabled = current != HistoryFilter.ByMonth,
-                ) {
-                    Icon(
-                        ImageVector.vectorResource(R.drawable.ic_restore),
-                        contentDescription = null,
-                        modifier = Modifier.padding(end = 4.dp).size(18.dp),
-                    )
-                    Text("Restablecer")
-                }
-            }
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Selecciona el rango de tiempo",
-                style = MaterialTheme.typography.bodyMedium,
-                color = cs.onSurfaceVariant,
-            )
+            Text("Período", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(16.dp))
 
             val options = listOf(
-                Triple(HistoryFilter.Last24Hours, ImageVector.vectorResource(R.drawable.ic_schedule),         "Hoy"),
-                Triple(HistoryFilter.Last7Days,   Icons.Rounded.DateRange,        "Últimos 7 días"),
-                Triple(HistoryFilter.Last30Days,  Icons.Rounded.DateRange,        "Últimos 30 días"),
-                Triple(HistoryFilter.Last90Days,  ImageVector.vectorResource(R.drawable.ic_bar_chart),         "Últimos 3 meses"),
-                Triple(HistoryFilter.ByMonth,     ImageVector.vectorResource(R.drawable.ic_calendar_view_month),"Por mes"),
+                Triple(HistoryFilter.Last24Hours, ImageVector.vectorResource(R.drawable.ic_clock),         "Hoy"),
+                Triple(HistoryFilter.Last7Days,   ImageVector.vectorResource(R.drawable.ic_calendar_days),        "Últimos 7 días"),
+                Triple(HistoryFilter.Last30Days,  ImageVector.vectorResource(R.drawable.ic_calendar_days),        "Últimos 30 días"),
+                Triple(HistoryFilter.Last90Days,  ImageVector.vectorResource(R.drawable.ic_chart_column),         "Últimos 3 meses"),
+                Triple(HistoryFilter.ByMonth,     ImageVector.vectorResource(R.drawable.ic_calendar),"Por mes"),
             )
-            val shapes = segmentShapes(options.size)
-
             options.forEachIndexed { index, (filter, icon, label) ->
-                if (index > 0) Spacer(Modifier.height(2.dp))
+                if (index > 0) Spacer(Modifier.height(ListItemDefaults.SegmentedGap))
                 val selected = current == filter
                 PulseRow(
                     onClick = { onSelect(filter) },
-                    shape = shapes[index],
+                    index = index,
+                    count = options.size,
                     icon = icon,
                     title = label,
                     selected = selected,
                     container = cs.surfaceContainerHigh,
-                    trailing = { if (selected) Icon(Icons.Rounded.Check, contentDescription = null) },
+                    trailing = { if (selected) Icon(ImageVector.vectorResource(R.drawable.ic_check), contentDescription = null) },
                 )
             }
             Spacer(Modifier.height(16.dp))
@@ -566,6 +562,7 @@ private fun HistoryFilterSheet(
 private fun DayDetailSheet(
     dayOfMonth: Int,
     data: HistoryCalendarDay?,
+    apps: AppUsageUiState,
     selectedYearMonth: YearMonth,
     onDismiss: () -> Unit,
 ) {
@@ -586,11 +583,15 @@ private fun DayDetailSheet(
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).navigationBarsPadding(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
+                .navigationBarsPadding(),
         ) {
             Text(dateLabel, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             val note = when {
-                !hasData    -> "No hay datos de este día."
+                !hasData    -> "NetFlow no midió este día."
                 isToday     -> "Hoy, hasta ahora."
                 data.isPeak -> "Tu día más alto del mes."
                 else        -> null
@@ -642,6 +643,26 @@ private fun DayDetailSheet(
                     mobileLabel = data.mobileTotalLabel,
                 )
             }
+            Spacer(Modifier.height(28.dp))
+            Text("Consumo por app", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            if (apps is AppUsageUiState.Ready && apps.items.isNotEmpty()) {
+                Text(
+                    if (hasData) {
+                        "Según Android. Puede no coincidir con el total de NetFlow."
+                    } else {
+                        "Según Android."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            AppUsageContent(
+                state = apps,
+                loadingText = "Leyendo el registro de Android…",
+                emptyText = "Android no guarda el detalle por app de este día.",
+            )
             Spacer(Modifier.height(24.dp))
         }
     }

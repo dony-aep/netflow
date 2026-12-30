@@ -9,8 +9,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
 interface SettingsRepository {
@@ -33,14 +35,21 @@ class DefaultSettingsRepository(
 ) : SettingsRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    // El tema elegido se publica antes de guardarlo: esperar a la escritura en disco retrasaba
+    // el cambio en pantalla.
+    private val chosenTheme = MutableStateFlow<ThemeMode?>(null)
+
     override val settings: StateFlow<AppSettings?> =
-        localDataSource.settings.stateIn(scope, SharingStarted.Eagerly, null)
+        combine(localDataSource.settings, chosenTheme) { stored, chosen ->
+            if (chosen == null) stored else stored.copy(themeMode = chosen)
+        }.stateIn(scope, SharingStarted.Eagerly, null)
 
     override fun observeSettings(): Flow<AppSettings> = localDataSource.settings
 
     override suspend fun getSettings(): AppSettings = localDataSource.getSettings()
 
     override suspend fun updateThemeMode(themeMode: ThemeMode) {
+        chosenTheme.value = themeMode
         localDataSource.updateThemeMode(themeMode)
     }
 

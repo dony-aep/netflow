@@ -10,36 +10,23 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -56,16 +43,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.donyaep.netflow.R
-import com.donyaep.netflow.ui.components.PulseSingleShapes
-import com.donyaep.netflow.ui.components.pulseShape
-import com.donyaep.netflow.ui.components.rememberCookie9Morph
+import com.donyaep.netflow.core.usage.hasUsageAccess
+import com.donyaep.netflow.core.usage.openUsageAccessSettings
 import kotlinx.coroutines.launch
 
 @Composable
@@ -163,7 +148,7 @@ fun AdvancedSettingsScreen(
                 title = { Text("Permisos y batería") },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Volver")
+                        Icon(ImageVector.vectorResource(R.drawable.ic_arrow_left), contentDescription = "Volver")
                     }
                 },
                 windowInsets = WindowInsets(0),
@@ -177,180 +162,97 @@ fun AdvancedSettingsScreen(
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .padding(innerPadding)
                 .padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         ) {
-            item { Spacer(Modifier.height(4.dp)) }
-
             item {
-                val locationFullyGranted = status.hasLocationPermission &&
-                        status.hasBackgroundLocationPermission &&
-                        status.locationEnabled
-                AdvancedCard(
-                    icon        = Icons.Rounded.LocationOn,
-                    title       = "Ubicación para SSID",
-                    description = "Permite mostrar el nombre de la red WiFi (SSID) en la notificación, incluso en segundo plano.",
-                    rows        = listOf(
-                        "Permiso en uso"           to if (status.hasLocationPermission) "Activo" else "Inactivo",
-                        "Permiso en segundo plano" to if (status.hasBackgroundLocationPermission) "Activo" else "Inactivo",
-                        "Servicio del sistema"     to if (status.locationEnabled) "Activo" else "Inactivo",
-                    ),
-                    isGranted    = locationFullyGranted,
-                    onAction     = if (!locationFullyGranted) {
-                        {
-                            if (!status.hasLocationPermission) {
+                val needsForeground = !status.hasLocationPermission
+                val needsBackground = !status.hasBackgroundLocationPermission
+                PermissionRow(
+                    index = 0,
+                    icon = ImageVector.vectorResource(R.drawable.ic_wifi),
+                    title = "Nombre de la red WiFi",
+                    missing = when {
+                        needsForeground -> "Necesita la ubicación."
+                        needsBackground -> "Falta permitirla todo el tiempo."
+                        !status.locationEnabled -> "La ubicación del teléfono está apagada."
+                        else -> null
+                    },
+                    onActivate = {
+                        when {
+                            needsForeground ->
                                 fineLocationLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
-                            } else if (!status.hasBackgroundLocationPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            needsBackground && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ->
                                 backgroundLocationLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
-                            }
+                            else -> context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
                         }
-                    } else null,
-                    actionLabel  = "Configurar permisos de ubicación",
+                    },
                 )
             }
 
             item {
-                AdvancedCard(
-                    icon        = ImageVector.vectorResource(R.drawable.ic_battery_charging_full),
-                    title       = "Optimización de batería",
-                    description = "Ayuda a que el servicio de monitoreo permanezca estable cuando la app entra en segundo plano.",
-                    rows        = listOf(
-                        "Exención" to if (status.ignoresBatteryOptimizations) "Activa" else "Pendiente",
-                    ),
-                    isGranted    = status.ignoresBatteryOptimizations,
-                    onAction     = if (!status.ignoresBatteryOptimizations) {
-                        {
-                            val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                                data = Uri.parse("package:${context.packageName}")
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            }
-                            context.startActivity(intent)
+                PermissionRow(
+                    index = 1,
+                    icon = ImageVector.vectorResource(R.drawable.ic_battery_charging),
+                    title = "Segundo plano",
+                    missing = "Android puede detener el monitoreo."
+                        .takeIf { !status.ignoresBatteryOptimizations },
+                    onActivate = {
+                        val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                            data = Uri.parse("package:${context.packageName}")
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         }
-                    } else null,
-                    actionLabel  = "Deshabilitar optimización",
+                        context.startActivity(intent)
+                    },
                 )
             }
 
-            item { Spacer(Modifier.height(8.dp)) }
+            item {
+                PermissionRow(
+                    index = 2,
+                    icon = ImageVector.vectorResource(R.drawable.ic_activity),
+                    title = "Consumo por app",
+                    missing = "Necesita el acceso a datos de uso.".takeIf { !status.hasUsageAccess },
+                    onActivate = context::openUsageAccessSettings,
+                )
+            }
         }
     }
 }
 
-// ── Components ────────────────────────────────────────────────────────────────
+private const val PERMISSION_ROWS = 3
 
+/** [missing] dice qué falta para que funcione; `null` si ya está todo concedido. */
 @Composable
-private fun AdvancedCard(
+private fun PermissionRow(
+    index: Int,
     icon: ImageVector,
     title: String,
-    description: String,
-    rows: List<Pair<String, String>>,
-    isGranted: Boolean,
-    onAction: (() -> Unit)?,
-    actionLabel: String,
+    missing: String?,
+    onActivate: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
-    val morph = rememberCookie9Morph()
-    Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = cs.surfaceContainer,
+    SegmentedListItem(
+        shapes = ListItemDefaults.segmentedShapes(index = index, count = PERMISSION_ROWS),
         modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            // Cabecera
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                // Festoneada mientras falta algo por conceder; lisa cuando ya está todo.
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .pulseShape(
-                            morph = morph,
-                            level = { if (isGranted) 0f else 1f },
-                            color = { if (isGranted) cs.secondaryContainer else cs.primaryContainer },
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        icon,
-                        contentDescription = null,
-                        tint = if (isGranted) cs.onSecondaryContainer else cs.onPrimaryContainer,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
+        verticalAlignment = Alignment.CenterVertically,
+        colors = ListItemDefaults.segmentedColors(containerColor = cs.surfaceContainer),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+        leadingContent = { Icon(icon, contentDescription = null) },
+        supportingContent = missing?.let { { Text(it) } },
+        trailingContent = {
+            if (missing == null) {
+                Icon(
+                    ImageVector.vectorResource(R.drawable.ic_circle_check),
+                    contentDescription = "Activado",
+                    tint = cs.primary,
                 )
-                if (isGranted) {
-                    Icon(
-                        Icons.Rounded.CheckCircle,
-                        contentDescription = "Concedido",
-                        tint = cs.primary,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
+            } else {
+                FilledTonalButton(onClick = onActivate) { Text("Activar") }
             }
-            Text(
-                description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = cs.onSurfaceVariant,
-            )
-            // Contenido animado: estado concedido vs. filas + botón
-            AnimatedContent(
-                targetState = isGranted,
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
-                label = "card_content_$title",
-            ) { granted ->
-                if (granted) {
-                    Text(
-                        "Todo concedido.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = cs.primary,
-                    )
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        rows.forEach { (label, value) ->
-                            val isActive = value == "Activo" || value == "Activa"
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    label,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = cs.onSurfaceVariant,
-                                )
-                                Text(
-                                    value,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (isActive) cs.primary else cs.error,
-                                )
-                            }
-                        }
-                        if (onAction != null) {
-                            Button(
-                                onClick = onAction,
-                                shapes = PulseSingleShapes,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(56.dp),
-                            ) {
-                                Text(actionLabel)
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        },
+    ) {
+        Text(title)
     }
 }
 
@@ -361,6 +263,7 @@ private data class AdvancedStatus(
     val hasBackgroundLocationPermission: Boolean,
     val locationEnabled: Boolean,
     val ignoresBatteryOptimizations: Boolean,
+    val hasUsageAccess: Boolean,
 )
 
 private fun readAdvancedStatus(context: Context): AdvancedStatus {
@@ -387,5 +290,6 @@ private fun readAdvancedStatus(context: Context): AdvancedStatus {
             true
         },
         ignoresBatteryOptimizations       = powerManager.isIgnoringBatteryOptimizations(context.packageName),
+        hasUsageAccess                    = context.hasUsageAccess(),
     )
 }

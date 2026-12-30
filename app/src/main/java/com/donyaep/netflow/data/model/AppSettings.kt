@@ -19,15 +19,15 @@ enum class DataLimitUnit {
 
 val ThemeMode.displayName: String
     get() = when (this) {
-        ThemeMode.System -> "Sistema"
+        ThemeMode.System -> "Automático"
         ThemeMode.Light -> "Claro"
         ThemeMode.Dark -> "Oscuro"
     }
 
 val SpeedUnit.displayName: String
     get() = when (this) {
-        SpeedUnit.BitsPerSecond -> "Bits/s"
-        SpeedUnit.BytesPerSecond -> "Bytes/s"
+        SpeedUnit.BitsPerSecond -> "Bits"
+        SpeedUnit.BytesPerSecond -> "Bytes"
     }
 
 data class AppSettings(

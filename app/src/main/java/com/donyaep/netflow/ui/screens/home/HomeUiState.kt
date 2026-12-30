@@ -30,7 +30,7 @@ data class HomeUiState(
     // Data limit info
     val dataLimitEnabled: Boolean = false,
     val dataLimitBytes: Long = 0L,
-    val dataLimitSummary: String = "Sin límite configurado",
+    val dataLimitSummary: String = "",
     // Datos móviles consumidos en el ciclo de facturación actual
     val cycleMobileBytes: Long = 0L,
     val cycleMobileLabel: String = "0 B",

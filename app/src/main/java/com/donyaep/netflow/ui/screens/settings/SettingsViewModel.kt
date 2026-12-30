@@ -31,27 +31,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun cycleThemeMode() {
-        viewModelScope.launch {
-            val next = when (_uiState.value.themeMode) {
-                ThemeMode.System -> ThemeMode.Light
-                ThemeMode.Light -> ThemeMode.Dark
-                ThemeMode.Dark -> ThemeMode.System
-            }
-            repository.updateThemeMode(next)
-        }
-    }
-
-    fun cycleSpeedUnit() {
-        viewModelScope.launch {
-            val next = when (_uiState.value.speedUnit) {
-                SpeedUnit.BitsPerSecond -> SpeedUnit.BytesPerSecond
-                SpeedUnit.BytesPerSecond -> SpeedUnit.BitsPerSecond
-            }
-            repository.updateSpeedUnit(next)
-        }
-    }
-
     fun toggleHideOnLockscreen() {
         viewModelScope.launch {
             repository.updateHideOnLockscreen(!_uiState.value.hideOnLockscreen)
@@ -61,30 +40,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun toggleDataLimitEnabled() {
         viewModelScope.launch {
             repository.updateDataLimitEnabled(!_uiState.value.dataLimitEnabled)
-        }
-    }
-
-    fun incrementBillingCycleDay() {
-        viewModelScope.launch {
-            repository.updateBillingCycleDay((_uiState.value.billingCycleDay % 28) + 1)
-        }
-    }
-
-    fun cycleDataLimitUnit() {
-        viewModelScope.launch {
-            val next = when (_uiState.value.dataLimitUnit) {
-                DataLimitUnit.KB -> DataLimitUnit.MB
-                DataLimitUnit.MB -> DataLimitUnit.GB
-                DataLimitUnit.GB -> DataLimitUnit.KB
-            }
-            repository.updateDataLimitUnit(next)
-        }
-    }
-
-    fun adjustDataLimit(delta: Double) {
-        viewModelScope.launch {
-            val nextValue = (_uiState.value.dataLimitValue + delta).coerceAtLeast(0.5)
-            repository.updateDataLimitValue(nextValue)
         }
     }
 

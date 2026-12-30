@@ -1,19 +1,15 @@
 package com.donyaep.netflow.ui.screens.about
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.Scaffold
@@ -23,27 +19,28 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.donyaep.netflow.BuildConfig
 import com.donyaep.netflow.R
-import com.donyaep.netflow.ui.components.CALM_DEGREES_PER_SECOND
-import com.donyaep.netflow.ui.components.pulseShape
-import com.donyaep.netflow.ui.components.rememberCookie12Morph
-import com.donyaep.netflow.ui.components.rememberPulseRotation
-import java.time.Year
+import com.donyaep.netflow.ui.components.PulseRow
+
+private const val PRIVACY_URL = "https://github.com/dony-aep/netflow/blob/main/PRIVACY.md"
 
 @Composable
 fun AboutScreen(
     modifier: Modifier = Modifier,
     onNavigateBack: () -> Unit,
+    onOpenLicenses: () -> Unit,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val cs = MaterialTheme.colorScheme
-    val rotation = rememberPulseRotation(CALM_DEGREES_PER_SECOND)
+    val uriHandler = LocalUriHandler.current
 
     Scaffold(
         modifier = modifier,
@@ -53,7 +50,7 @@ fun AboutScreen(
                 title = { Text("Acerca de") },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Volver")
+                        Icon(ImageVector.vectorResource(R.drawable.ic_arrow_left), contentDescription = "Volver")
                     }
                 },
                 windowInsets = WindowInsets(0),
@@ -67,61 +64,54 @@ fun AboutScreen(
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(rememberScrollState())
                 .padding(innerPadding),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // ── Hero ─────────────────────────────────────────────────────────
-            Box(
+            Icon(
+                painter = painterResource(id = R.mipmap.ic_launcher_foreground),
+                contentDescription = null,
+                tint = Color.Unspecified,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 12.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(264.dp)
-                        .graphicsLayer { rotationZ = rotation.floatValue }
-                        .pulseShape(morph = rememberCookie12Morph(), level = { 1f }, color = { cs.primaryContainer }),
-                )
-                Icon(
-                    painter = painterResource(id = R.mipmap.ic_launcher_foreground),
-                    contentDescription = "NetFlow",
-                    tint = Color.Unspecified,
-                    modifier = Modifier.size(176.dp),
-                )
-            }
-
-            Column(
-                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Column {
-                    Text(
-                        "NetFlow",
-                        style = MaterialTheme.typography.displaySmall,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        "Versión ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = cs.onSurfaceVariant,
-                    )
-                }
-                Text(
-                    "Mide cuánto baja y sube tu teléfono por WiFi y por datos móviles, en tiempo real " +
-                        "y día a día. Lo que registra se queda en el dispositivo.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = cs.onSurfaceVariant,
-                )
-                Text(
-                    "Hecha en Kotlin con Jetpack Compose, Room y DataStore.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = cs.onSurfaceVariant,
-                )
-                Text(
-                    "© ${Year.now().value} NetFlow · dony-aep",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = cs.onSurfaceVariant,
-                )
-            }
+                    .padding(top = 32.dp)
+                    .size(224.dp),
+            )
+            Text(
+                "NetFlow",
+                style = MaterialTheme.typography.displaySmall,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                "Versión ${BuildConfig.VERSION_NAME}",
+                style = MaterialTheme.typography.titleMedium,
+                color = cs.onSurfaceVariant,
+            )
+            Text(
+                "El consumo que mide se queda en tu teléfono.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = cs.onSurfaceVariant,
+                modifier = Modifier.padding(top = 24.dp),
+            )
+            PulseRow(
+                onClick = onOpenLicenses,
+                index = 0,
+                count = 2,
+                icon = ImageVector.vectorResource(R.drawable.ic_scale),
+                title = "Licencias",
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 40.dp),
+            )
+            PulseRow(
+                onClick = { uriHandler.openUri(PRIVACY_URL) },
+                index = 1,
+                count = 2,
+                icon = ImageVector.vectorResource(R.drawable.ic_shield_check),
+                title = "Política de privacidad",
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = ListItemDefaults.SegmentedGap),
+            )
+            Text(
+                "© 2026 dony-aep",
+                style = MaterialTheme.typography.bodySmall,
+                color = cs.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 24.dp),
+            )
         }
     }
 }

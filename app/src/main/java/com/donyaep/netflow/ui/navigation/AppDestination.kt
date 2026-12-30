@@ -24,9 +24,19 @@ sealed class AppDestination(
         label = "Avanzado",
     )
 
+    data object Help : AppDestination(
+        route = "settings/help",
+        label = "Ayuda",
+    )
+
     data object About : AppDestination(
         route = "settings/about",
         label = "Acerca de",
+    )
+
+    data object Licenses : AppDestination(
+        route = "settings/about/licenses",
+        label = "Licencias",
     )
 
     data object Updates : AppDestination(
