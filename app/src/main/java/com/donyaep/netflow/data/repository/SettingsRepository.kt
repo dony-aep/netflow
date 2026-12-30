@@ -28,6 +28,7 @@ interface SettingsRepository {
     suspend fun updateDataLimitValue(dataLimitValue: Double)
     suspend fun updateDataLimitUnit(dataLimitUnit: DataLimitUnit)
     suspend fun updateBillingCycleDay(day: Int)
+    suspend fun updateSpeedTestConsent(consent: Boolean)
 }
 
 class DefaultSettingsRepository(
@@ -79,5 +80,9 @@ class DefaultSettingsRepository(
 
     override suspend fun updateBillingCycleDay(day: Int) {
         localDataSource.updateBillingCycleDay(day)
+    }
+
+    override suspend fun updateSpeedTestConsent(consent: Boolean) {
+        localDataSource.updateSpeedTestConsent(consent)
     }
 }

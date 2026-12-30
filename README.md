@@ -35,6 +35,8 @@ Las capturas usan datos de demostración.
 - Consumo de hoy repartido entre WiFi y datos móviles.
 - Historial con calendario por mes y resúmenes de 7 días, 30 días y 3 meses.
 - Consumo por app, separado en WiFi y datos móviles: el de cada día y el de este momento, que se actualiza cada 15 segundos.
+- Test de velocidad de bajada, subida y latencia, por WiFi o datos móviles, con los servidores de [M-Lab](https://www.measurementlab.net/).
+- Historial de los tests hechos, con la media por WiFi y por datos móviles.
 - Cierre completo desde Ajustes: detiene el monitoreo y termina el proceso. Al abrir la app, el monitoreo vuelve a empezar.
 - Límite mensual de datos móviles con día de inicio de ciclo y aviso al superarlo.
 - Monitoreo en segundo plano con un servicio en primer plano. Si estaba activo, se retoma al reiniciar el teléfono.
@@ -52,6 +54,7 @@ Las capturas usan datos de demostración.
 | Persistencia | Room + DataStore Preferences |
 | Concurrencia | Kotlin Coroutines |
 | Red | TrafficStats, NetworkStatsManager y ConnectivityManager |
+| Test de velocidad | Protocolo ndt7 de M-Lab sobre OkHttp |
 | Actualizaciones | GitHub Releases API |
 | Build | Gradle KTS + KSP |
 
@@ -81,10 +84,13 @@ Las capturas usan datos de demostración.
 
 - El consumo se guarda solo en el teléfono, en Room. La copia de seguridad de Android no lo incluye, salvo al pasar los datos de un teléfono a otro.
 - Los ajustes se guardan en DataStore y sí entran en la copia de seguridad de Android.
-- La app se conecta a internet únicamente al abrir Actualizaciones, y lo hace a la API de GitHub para leer la última versión publicada.
+- La app se conecta a internet en dos casos: al abrir Actualizaciones, para leer en la API de GitHub la última versión publicada, y al hacer un test de velocidad.
+- El test de velocidad usa los servidores de M-Lab, que publica cada resultado con la IP pública, la fecha y la hora. La app lo explica y pide permiso antes de la primera prueba.
 - La ubicación sirve para leer el nombre de la red WiFi, porque Android no lo entrega sin ese permiso. La app no la guarda ni la envía.
 - El consumo por app se lee del registro de Android mientras la app está abierta. NetFlow no lo guarda ni lo envía.
 - No lleva analíticas ni publicidad.
+
+El detalle está en la [política de privacidad](PRIVACY.md).
 
 ## Arquitectura
 
@@ -97,8 +103,8 @@ app/src/main/java/com/donyaep/netflow/
 │   └── update/           # Consulta a GitHub Releases
 ├── data/
 │   ├── local/            # Room, DataStore, TrafficStats, NetworkStatsManager
-│   ├── model/            # AppSettings, AppUsage, DailyUsage, TrafficSnapshot
-│   └── repository/       # Repositorios de ajustes, consumo diario, consumo por app y tráfico
+│   ├── model/            # AppSettings, AppUsage, DailyUsage, SpeedTestResult, TrafficSnapshot
+│   └── repository/       # Repositorios de ajustes, consumo diario, consumo por app, tests de velocidad y tráfico
 └── ui/
     ├── components/       # Figura de pulso, reparto WiFi/móvil y filas compartidas
     ├── navigation/       # NavHost y destinos

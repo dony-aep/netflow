@@ -51,6 +51,14 @@ private val helpGroups = listOf(
                 title = "Bajando y subiendo",
                 answer = "Bajar es lo que el teléfono recibe, como un vídeo. Subir es lo que envía, como una foto en un chat.",
             ),
+            HelpTopic(
+                title = "Test de velocidad",
+                answer = "Mide lo máximo que da tu conexión en ese momento. La velocidad de Inicio es otra cosa: lo que tus apps están usando. Los datos que gasta la prueba cuentan en tu consumo. M-Lab, que pone los servidores, admite 40 pruebas al día.",
+            ),
+            HelpTopic(
+                title = "Latencia",
+                answer = "Es lo que tarda un mensaje en llegar al servidor y volver. Cuanto más baja, mejor van los juegos en línea y las videollamadas.",
+            ),
         ),
     ),
     HelpGroup(

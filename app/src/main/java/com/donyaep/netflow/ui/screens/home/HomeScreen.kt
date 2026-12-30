@@ -29,11 +29,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -93,6 +96,7 @@ import kotlin.math.ln
 fun HomeRoute(
     onOpenHistory: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenSpeedTest: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = viewModel(),
 ) {
@@ -151,6 +155,7 @@ fun HomeRoute(
         },
         onOpenHistory = onOpenHistory,
         onOpenSettings = onOpenSettings,
+        onOpenSpeedTest = onOpenSpeedTest,
     )
 }
 
@@ -167,6 +172,7 @@ fun HomeScreen(
     onResetToday: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenSpeedTest: () -> Unit,
 ) {
     val showConfirmReset = remember { mutableStateOf(false) }
 
@@ -204,7 +210,7 @@ fun HomeScreen(
                     .weight(1f)
                     .verticalScroll(rememberScrollState()),
             ) {
-                PulseHero(state = state)
+                PulseHero(state = state, onOpenSpeedTest = onOpenSpeedTest)
                 UsageSection(state = state)
                 Spacer(Modifier.height(8.dp))
             }
@@ -312,7 +318,7 @@ private fun activityLevel(bytesPerSecond: Long): Float {
 }
 
 @Composable
-private fun PulseHero(state: HomeUiState) {
+private fun PulseHero(state: HomeUiState, onOpenSpeedTest: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val motionScheme = MaterialTheme.motionScheme
     // Con el servicio parado el tipo de red también llega como None; eso es pausa, no un corte.
@@ -365,6 +371,24 @@ private fun PulseHero(state: HomeUiState) {
                 .fillMaxWidth()
                 .height(big * 0.744f + small),
         ) {
+            // Ocupa la esquina que las dos formas dejan libre.
+            FilledTonalButton(
+                onClick = onOpenSpeedTest,
+                shapes = ButtonDefaults.shapes(),
+                contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight, hasStartIcon = true),
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 16.dp),
+            ) {
+                Icon(
+                    ImageVector.vectorResource(R.drawable.ic_gauge),
+                    contentDescription = null,
+                    modifier = Modifier.size(ButtonDefaults.IconSize),
+                )
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Text("Probar velocidad")
+            }
+
             Box(
                 modifier = Modifier
                     .offset(x = start)

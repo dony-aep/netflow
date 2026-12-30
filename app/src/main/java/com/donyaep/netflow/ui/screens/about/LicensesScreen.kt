@@ -78,6 +78,14 @@ private val thirdParties = listOf(
         text = R.raw.license_apache,
         copyright = "Biblioteca estándar, corrutinas y serialización, de JetBrains",
     ),
+    ThirdParty(
+        name = "OkHttp, Okio, Guava y JSpecify",
+        license = "Apache 2.0",
+        icon = R.drawable.ic_package,
+        text = R.raw.license_apache,
+        copyright = "OkHttp y Okio, de Square. Guava, de Google. JSpecify, de The JSpecify Authors.\n" +
+            "OkHttp incluye la Public Suffix List, de Mozilla, con licencia MPL 2.0 (publicsuffix.org/list)",
+    ),
 )
 
 @Composable

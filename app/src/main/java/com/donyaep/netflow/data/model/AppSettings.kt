@@ -39,4 +39,6 @@ data class AppSettings(
     val dataLimitValue: Double = 5.0,
     val dataLimitUnit: DataLimitUnit = DataLimitUnit.GB,
     val billingCycleDay: Int = 1,
+    /** El usuario aceptó que M-Lab publique los resultados de sus pruebas. */
+    val speedTestConsent: Boolean = false,
 )

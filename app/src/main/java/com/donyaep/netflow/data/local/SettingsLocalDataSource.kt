@@ -33,6 +33,7 @@ class SettingsLocalDataSource(context: Context) {
             dataLimitValue = preferences[DATA_LIMIT_VALUE] ?: 5.0,
             dataLimitUnit = preferences[DATA_LIMIT_UNIT]?.toEnumOrDefault(DataLimitUnit.GB) ?: DataLimitUnit.GB,
             billingCycleDay = preferences[BILLING_CYCLE_DAY] ?: 1,
+            speedTestConsent = preferences[SPEED_TEST_CONSENT] ?: false,
         )
     }
 
@@ -86,6 +87,12 @@ class SettingsLocalDataSource(context: Context) {
         }
     }
 
+    suspend fun updateSpeedTestConsent(consent: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[SPEED_TEST_CONSENT] = consent
+        }
+    }
+
     private inline fun <reified T : Enum<T>> String.toEnumOrDefault(defaultValue: T): T =
         enumValues<T>().firstOrNull { it.name == this } ?: defaultValue
 
@@ -98,5 +105,6 @@ class SettingsLocalDataSource(context: Context) {
         val DATA_LIMIT_VALUE = doublePreferencesKey("dataLimitValue")
         val DATA_LIMIT_UNIT = stringPreferencesKey("dataLimitUnit")
         val BILLING_CYCLE_DAY = intPreferencesKey("billingCycleDay")
+        val SPEED_TEST_CONSENT = booleanPreferencesKey("speedTestConsent")
     }
 }

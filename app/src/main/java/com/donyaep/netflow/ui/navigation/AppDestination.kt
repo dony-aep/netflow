@@ -14,6 +14,16 @@ sealed class AppDestination(
         label = "Historial",
     )
 
+    data object SpeedTest : AppDestination(
+        route = "speedtest",
+        label = "Test de velocidad",
+    )
+
+    data object SpeedTestHistory : AppDestination(
+        route = "speedtest/history",
+        label = "Pruebas anteriores",
+    )
+
     data object Settings : AppDestination(
         route = "settings",
         label = "Ajustes",

@@ -17,6 +17,8 @@ import com.donyaep.netflow.ui.screens.help.HelpScreen
 import com.donyaep.netflow.ui.screens.history.HistoryScreen
 import com.donyaep.netflow.ui.screens.home.HomeRoute
 import com.donyaep.netflow.ui.screens.settings.SettingsScreen
+import com.donyaep.netflow.ui.screens.speedtest.SpeedTestHistoryScreen
+import com.donyaep.netflow.ui.screens.speedtest.SpeedTestScreen
 import com.donyaep.netflow.ui.screens.updates.UpdateScreen
 
 @Composable
@@ -47,10 +49,26 @@ fun AppNavHost(
                 onOpenSettings = {
                     navController.navigate(AppDestination.Settings.route) { launchSingleTop = true }
                 },
+                onOpenSpeedTest = {
+                    navController.navigate(AppDestination.SpeedTest.route) { launchSingleTop = true }
+                },
             )
         }
         composable(AppDestination.History.route) {
             HistoryScreen(
+                onNavigateBack = { navController.navigateUp() },
+            )
+        }
+        composable(AppDestination.SpeedTest.route) {
+            SpeedTestScreen(
+                onNavigateBack = { navController.navigateUp() },
+                onOpenHistory = {
+                    navController.navigate(AppDestination.SpeedTestHistory.route) { launchSingleTop = true }
+                },
+            )
+        }
+        composable(AppDestination.SpeedTestHistory.route) {
+            SpeedTestHistoryScreen(
                 onNavigateBack = { navController.navigateUp() },
             )
         }

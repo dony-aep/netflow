@@ -7,7 +7,7 @@ Monitor de tráfico de red para Android. Kotlin, Jetpack Compose y Material 3 Ex
 - Compilar: `./gradlew :app:compileDebugKotlin`
 - Lint: `./gradlew :app:lintDebug`. Debe terminar con 0 errores.
 - Release: `./gradlew :app:assembleRelease`. Firma con `app/key.properties`; si falta, usa la clave de debug sin avisar.
-- Pruebas: `./gradlew :app:testDebugUnitTest`. Cubren el conteo de tráfico, la velocidad por app y el ciclo del límite, no la interfaz. Un cambio se verifica con ellas, pasando lint y probándolo en un dispositivo.
+- Pruebas: `./gradlew :app:testDebugUnitTest`. Cubren el conteo de tráfico, la velocidad por app, el ciclo del límite y el test de velocidad, no la interfaz. Un cambio se verifica con ellas, pasando lint y probándolo en un dispositivo.
 
 ## Interfaz
 
@@ -25,6 +25,7 @@ Monitor de tráfico de red para Android. Kotlin, Jetpack Compose y Material 3 Ex
 - Inyección de dependencias manual en `data/AppContainer.kt`. No añadir Hilt.
 - Room exporta el esquema a `app/schemas/`. Un cambio de esquema sube `version`, añade su migración y commitea el JSON generado.
 - En `NetFlowMonitorService`, el fallback a `WifiManager.connectionInfo` está deprecado a propósito: en muchos dispositivos es lo único que devuelve el SSID real. No quitarlo.
+- El test de velocidad (`core/speedtest/Ndt7SpeedTest.kt`) es un cliente propio de ndt7: el de M-Lab para Android no publica versiones y depende de OkHttp 4.9. Su política de uso exige pedir permiso antes de la primera prueba, mantener publicado `PRIVACY.md` y no pasar de 40 pruebas al día. Ese máximo lo aplica M-Lab, que responde 204, y la pantalla lo avisa. No lanzar pruebas automáticas.
 - El servicio de monitoreo es de tipo `specialUse`. No volver a `dataSync`: desde Android 15 ese tipo se corta a las 6 horas y no puede arrancarse desde `BOOT_COMPLETED`.
 
 ## Commits y changelog
