@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- La punta recorre la N de abajo a la izquierda hasta arriba a la derecha y la línea sale detrás.
+     El trazo mide 3 unidades más que el logo: la punta se pasa y vuelve a su sitio. Al llegar se
+     abre la punta de la otra flecha. El giro sigue la curva, así que cambiar el trazo obliga a
+     recalcular sus fotogramas. Espera 260 ms antes de salir porque el sistema pone en marcha la
+     animación antes de enseñar la ventana. Android recomienda no pasar de un segundo en total. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="108dp"
+            android:height="108dp"
+            android:viewportWidth="108"
+            android:viewportHeight="108">
+            <group
+                android:pivotX="54"
+                android:pivotY="54"
+                android:scaleX="0.85"
+                android:scaleY="0.85">
+                <path
+                    android:name="line"
+                    android:pathData="M37,71V47C37,33 49,33 54,54C59,75 71,75 71,61V34"
+                    android:trimPathEnd="0"
+                    android:strokeWidth="4.6"
+                    android:strokeColor="@color/splash_logo"
+                    android:strokeLineCap="round"
+                    android:strokeLineJoin="round" />
+                <path
+                    android:name="down_tip"
+                    android:pathData="M30.5,65L37,71.5L43.5,65"
+                    android:trimPathStart="0.5"
+                    android:trimPathEnd="0.5"
+                    android:strokeWidth="4.6"
+                    android:strokeColor="@color/splash_logo"
+                    android:strokeLineCap="round"
+                    android:strokeLineJoin="round" />
+                <group
+                    android:name="up_head"
+                    android:rotation="-90"
+                    android:translateX="37"
+                    android:translateY="71">
+                    <path
+                        android:name="up_tip"
+                        android:pathData="M-6,-6.5L0.5,0L-6,6.5"
+                        android:trimPathStart="0.5"
+                        android:trimPathEnd="0.5"
+                        android:strokeWidth="4.6"
+                        android:strokeColor="@color/splash_logo"
+                        android:strokeLineCap="round"
+                        android:strokeLineJoin="round" />
+                </group>
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="line">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:duration="600"
+                    android:interpolator="@interpolator/splash_travel"
+                    android:propertyName="trimPathEnd"
+                    android:startOffset="260"
+                    android:valueFrom="0"
+                    android:valueTo="1"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:duration="140"
+                    android:interpolator="@interpolator/splash_settle"
+                    android:propertyName="trimPathEnd"
+                    android:startOffset="860"
+                    android:valueFrom="1"
+                    android:valueTo="0.9747"
+                    android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="up_head">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:duration="600"
+                    android:interpolator="@interpolator/splash_travel"
+                    android:pathData="M37,71V47C37,33 49,33 54,54C59,75 71,75 71,61V34"
+                    android:propertyXName="translateX"
+                    android:propertyYName="translateY"
+                    android:startOffset="260" />
+                <objectAnimator
+                    android:duration="600"
+                    android:interpolator="@interpolator/splash_travel"
+                    android:startOffset="260">
+                    <propertyValuesHolder
+                        android:propertyName="rotation"
+                        android:valueType="floatType">
+                        <keyframe
+                            android:fraction="0.000"
+                            android:value="-90" />
+                        <keyframe
+                            android:fraction="0.227"
+                            android:value="-88" />
+                        <keyframe
+                            android:fraction="0.262"
+                            android:value="-78" />
+                        <keyframe
+                            android:fraction="0.290"
+                            android:value="-60" />
+                        <keyframe
+                            android:fraction="0.313"
+                            android:value="-34" />
+                        <keyframe
+                            android:fraction="0.353"
+                            android:value="20" />
+                        <keyframe
+                            android:fraction="0.377"
+                            android:value="40" />
+                        <keyframe
+                            android:fraction="0.412"
+                            android:value="57" />
+                        <keyframe
+                            android:fraction="0.480"
+                            android:value="72" />
+                        <keyframe
+                            android:fraction="0.530"
+                            android:value="74" />
+                        <keyframe
+                            android:fraction="0.605"
+                            android:value="62" />
+                        <keyframe
+                            android:fraction="0.647"
+                            android:value="46" />
+                        <keyframe
+                            android:fraction="0.673"
+                            android:value="27" />
+                        <keyframe
+                            android:fraction="0.698"
+                            android:value="-3" />
+                        <keyframe
+                            android:fraction="0.732"
+                            android:value="-48" />
+                        <keyframe
+                            android:fraction="0.755"
+                            android:value="-69" />
+                        <keyframe
+                            android:fraction="0.787"
+                            android:value="-84" />
+                        <keyframe
+                            android:fraction="0.828"
+                            android:value="-90" />
+                        <keyframe
+                            android:fraction="1.000"
+                            android:value="-90" />
+                    </propertyValuesHolder>
+                </objectAnimator>
+                <objectAnimator
+                    android:duration="140"
+                    android:interpolator="@interpolator/splash_settle"
+                    android:propertyName="translateY"
+                    android:startOffset="860"
+                    android:valueFrom="34"
+                    android:valueTo="37"
+                    android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="up_tip">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:duration="180"
+                    android:interpolator="@interpolator/splash_open"
+                    android:propertyName="trimPathStart"
+                    android:startOffset="260"
+                    android:valueFrom="0.5"
+                    android:valueTo="0"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:duration="180"
+                    android:interpolator="@interpolator/splash_open"
+                    android:propertyName="trimPathEnd"
+                    android:startOffset="260"
+                    android:valueFrom="0.5"
+                    android:valueTo="1"
+                    android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="down_tip">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:duration="260"
+                    android:interpolator="@interpolator/splash_open"
+                    android:propertyName="trimPathStart"
+                    android:startOffset="630"
+                    android:valueFrom="0.5"
+                    android:valueTo="0"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:duration="260"
+                    android:interpolator="@interpolator/splash_open"
+                    android:propertyName="trimPathEnd"
+                    android:startOffset="630"
+                    android:valueFrom="0.5"
+                    android:valueTo="1"
+                    android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>
