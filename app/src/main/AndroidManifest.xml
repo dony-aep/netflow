@@ -13,6 +13,20 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Solo lo concede el usuario, en «Acceso a datos de uso». Sirve para el consumo por app. -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+
+    <!-- Desde Android 11 las demás apps están ocultas: esto permite leer su nombre y su icono. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <!-- Servicios de Google Play no tiene icono en el lanzador y suele consumir bastante. -->
+        <package android:name="com.google.android.gms" />
+    </queries>
 
     <application
         android:name=".NetFlowApplication"
