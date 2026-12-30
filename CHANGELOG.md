@@ -5,7 +5,7 @@ Todos los cambios relevantes de este proyecto se documentarán en este archivo.
 El formato está basado en [Keep a Changelog],
 y este proyecto sigue [Semantic Versioning].
 
-## [Sin publicar]
+## [2.2.1] - 2026-12-29
 
 ### Cambiado
 
@@ -203,6 +203,7 @@ y este proyecto sigue [Semantic Versioning].
 
 [Keep a Changelog]: https://keepachangelog.com/en/1.1.0/
 [Semantic Versioning]: https://semver.org/spec/v2.0.0.html
+[2.2.1]: https://github.com/dony-aep/netflow/compare/v2.2.0...v2.2.1
 [2.2.0]: https://github.com/dony-aep/netflow/compare/v2.1.1...v2.2.0
 [2.1.1]: https://github.com/dony-aep/netflow/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/dony-aep/netflow/compare/v2.0.4...v2.1.0
