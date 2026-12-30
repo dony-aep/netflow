@@ -47,6 +47,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -366,13 +368,28 @@ private fun ReleaseDetails(release: ReleaseInfo) {
                 color = cs.onSurfaceVariant,
             )
         }
-        if (release.releaseNotes.isNotBlank()) {
-            Text(
-                text = release.releaseNotes,
-                style = MaterialTheme.typography.bodyMedium,
-                color = cs.onSurfaceVariant,
-            )
+        parseReleaseNotes(release.releaseNotes).forEach { NoteLineText(it) }
+    }
+}
+
+@Composable
+private fun NoteLineText(line: NoteLine) {
+    val cs = MaterialTheme.colorScheme
+    val body = MaterialTheme.typography.bodyMedium
+    when (line) {
+        is NoteLine.Heading -> Text(
+            text = line.text,
+            style = MaterialTheme.typography.titleSmall,
+            color = cs.primary,
+            modifier = Modifier
+                .padding(top = 12.dp)
+                .semantics { heading() },
+        )
+        is NoteLine.Bullet -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(text = "•", style = body, color = cs.onSurfaceVariant)
+            Text(text = line.text, style = body, color = cs.onSurfaceVariant)
         }
+        is NoteLine.Paragraph -> Text(text = line.text, style = body, color = cs.onSurfaceVariant)
     }
 }
 

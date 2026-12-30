@@ -11,6 +11,10 @@ y este proyecto sigue [Semantic Versioning].
 
 - Cuando Actualizaciones no puede comprobar la versión, el aviso explica qué hacer en vez de mostrar un código de error. Si se agotan las consultas a GitHub, dice a qué hora volver a probar y ofrece abrir la página de la versión.
 
+### Corregido
+
+- Las notas de la versión nueva se leen con subtítulos y lista. Antes se veían los símbolos del formato, como «###».
+
 ## [2.2.0] - 2026-12-29
 
 ### Añadido
