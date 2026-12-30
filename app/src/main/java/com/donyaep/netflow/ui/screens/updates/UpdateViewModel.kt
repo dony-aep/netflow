@@ -6,6 +6,7 @@ import com.donyaep.netflow.BuildConfig
 import com.donyaep.netflow.core.update.GitHubUpdateService
 import com.donyaep.netflow.core.update.ReleaseInfo
 import com.donyaep.netflow.core.update.UpdateCheckStatus
+import com.donyaep.netflow.core.update.UpdateError
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,7 +17,7 @@ data class UpdateUiState(
     val isChecking: Boolean = false,
     val status: UpdateCheckStatus? = null,
     val releaseInfo: ReleaseInfo? = null,
-    val message: String? = null,
+    val error: UpdateError? = null,
 )
 
 class UpdateViewModel : ViewModel() {
@@ -29,13 +30,13 @@ class UpdateViewModel : ViewModel() {
 
     fun checkForUpdates() {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isChecking = true, message = null)
+            _uiState.value = _uiState.value.copy(isChecking = true, error = null)
             val result = GitHubUpdateService.checkForUpdates(_uiState.value.currentVersion)
             _uiState.value = _uiState.value.copy(
                 isChecking  = false,
                 status      = result.status,
                 releaseInfo = result.releaseInfo,
-                message     = result.message,
+                error       = result.error,
             )
         }
     }

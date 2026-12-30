@@ -40,10 +40,17 @@ data class ReleaseInfo(
         }
 }
 
+sealed interface UpdateError {
+    data object Offline : UpdateError
+    data object ServerFailure : UpdateError
+    /** GitHub limita las consultas por hora de cada dirección IP, que puede ser compartida. */
+    data class RateLimited(val retryAt: Instant) : UpdateError
+}
+
 data class UpdateResult(
     val status: UpdateCheckStatus,
     val releaseInfo: ReleaseInfo? = null,
-    val message: String? = null,
+    val error: UpdateError? = null,
 )
 
 object GitHubUpdateService {
@@ -52,8 +59,11 @@ object GitHubUpdateService {
     private const val API_URL = "https://api.github.com/repos/$OWNER/$REPO/releases/latest"
     const val RELEASES_URL = "https://github.com/$OWNER/$REPO/releases/latest"
 
-    suspend fun checkForUpdates(currentVersion: String): UpdateResult = withContext(Dispatchers.IO) {
-        val connection = (URL(API_URL).openConnection() as HttpURLConnection).apply {
+    suspend fun checkForUpdates(
+        currentVersion: String,
+        apiUrl: String = API_URL,
+    ): UpdateResult = withContext(Dispatchers.IO) {
+        val connection = (URL(apiUrl).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 15000
             readTimeout = 15000
@@ -62,7 +72,7 @@ object GitHubUpdateService {
         }
 
         try {
-            when (val responseCode = connection.responseCode) {
+            when (connection.responseCode) {
                 HttpURLConnection.HTTP_OK -> {
                     val body = connection.inputStream.bufferedReader().use { it.readText() }
                     val releaseInfo = parseRelease(body)
@@ -73,33 +83,25 @@ object GitHubUpdateService {
                     )
                 }
 
-                HttpURLConnection.HTTP_NOT_FOUND -> {
-                    UpdateResult(
-                        status = UpdateCheckStatus.UpToDate,
-                        message = "No hay releases publicadas todavía.",
-                    )
-                }
+                HttpURLConnection.HTTP_NOT_FOUND -> UpdateResult(UpdateCheckStatus.UpToDate)
 
-                else -> {
-                    UpdateResult(
-                        status = UpdateCheckStatus.Error,
-                        message = "Error del servidor: $responseCode",
-                    )
-                }
+                else -> failure(connection.rateLimit() ?: UpdateError.ServerFailure)
             }
         } catch (_: IOException) {
-            UpdateResult(
-                status = UpdateCheckStatus.Error,
-                message = "Sin conexión o error de red al consultar GitHub.",
-            )
-        } catch (exception: Exception) {
-            UpdateResult(
-                status = UpdateCheckStatus.Error,
-                message = exception.message ?: "No se pudo verificar actualizaciones.",
-            )
+            failure(UpdateError.Offline)
+        } catch (_: Exception) {
+            failure(UpdateError.ServerFailure)
         } finally {
             connection.disconnect()
         }
+    }
+
+    private fun failure(error: UpdateError) = UpdateResult(UpdateCheckStatus.Error, error = error)
+
+    private fun HttpURLConnection.rateLimit(): UpdateError.RateLimited? {
+        if (getHeaderField("X-RateLimit-Remaining") != "0") return null
+        val resetSeconds = getHeaderField("X-RateLimit-Reset")?.toLongOrNull() ?: return null
+        return UpdateError.RateLimited(Instant.ofEpochSecond(resetSeconds))
     }
 
     private fun parseRelease(body: String): ReleaseInfo {

@@ -5,6 +5,12 @@ Todos los cambios relevantes de este proyecto se documentarán en este archivo.
 El formato está basado en [Keep a Changelog],
 y este proyecto sigue [Semantic Versioning].
 
+## [Sin publicar]
+
+### Cambiado
+
+- Cuando Actualizaciones no puede comprobar la versión, el aviso explica qué hacer en vez de mostrar un código de error. Si se agotan las consultas a GitHub, dice a qué hora volver a probar y ofrece abrir la página de la versión.
+
 ## [2.2.0] - 2026-12-29
 
 ### Añadido

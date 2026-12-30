@@ -3,6 +3,7 @@ package com.donyaep.netflow.ui.screens.updates
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -56,6 +57,7 @@ import com.donyaep.netflow.R
 import com.donyaep.netflow.core.update.GitHubUpdateService
 import com.donyaep.netflow.core.update.ReleaseInfo
 import com.donyaep.netflow.core.update.UpdateCheckStatus
+import com.donyaep.netflow.core.update.UpdateError
 import com.donyaep.netflow.ui.components.PulseControlHeight
 import com.donyaep.netflow.ui.components.PulseLeadingShapes
 import com.donyaep.netflow.ui.components.PulseSingleShapes
@@ -65,6 +67,7 @@ import com.donyaep.netflow.ui.components.rememberCookie12Morph
 import com.donyaep.netflow.ui.components.rememberCookie9Morph
 import com.donyaep.netflow.ui.components.rememberPulseRotation
 import com.donyaep.netflow.ui.theme.AppCodeFontFamily
+import java.util.Date
 
 @Composable
 fun UpdateScreen(
@@ -77,7 +80,13 @@ fun UpdateScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val cs = MaterialTheme.colorScheme
     val release = state.releaseInfo.takeIf { !state.isChecking && state.status == UpdateCheckStatus.UpdateAvailable }
-    val failed = !state.isChecking && state.status == UpdateCheckStatus.Error
+    val error = state.error.takeIf { !state.isChecking }
+    // La página de GitHub no tiene el límite de consultas de su API.
+    val webLabel = when {
+        release != null -> "Descargar en GitHub"
+        error is UpdateError.RateLimited -> "Ver en GitHub"
+        else -> null
+    }
 
     Scaffold(
         modifier = modifier,
@@ -106,15 +115,15 @@ fun UpdateScreen(
                     .nestedScroll(scrollBehavior.nestedScrollConnection)
                     .verticalScroll(rememberScrollState()),
             ) {
-                UpdateHero(state = state, release = release, failed = failed)
+                UpdateHero(state = state, release = release, failed = error != null)
 
                 Column(
                     modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    if (failed) {
+                    error?.let {
                         Text(
-                            text = state.message ?: "No se pudo consultar el servidor.",
+                            text = it.toText { instant -> DateFormat.getTimeFormat(context).format(Date.from(instant)) },
                             style = MaterialTheme.typography.bodyLarge,
                             color = cs.error,
                         )
@@ -129,7 +138,7 @@ fun UpdateScreen(
                     .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                if (release != null) {
+                if (webLabel != null) {
                     Button(
                         onClick = { openExternalUrl(context, GitHubUpdateService.RELEASES_URL) },
                         shapes = PulseLeadingShapes,
@@ -138,13 +147,15 @@ fun UpdateScreen(
                             .height(PulseControlHeight),
                     ) {
                         Icon(
-                            imageVector = ImageVector.vectorResource(R.drawable.ic_download),
+                            imageVector = ImageVector.vectorResource(
+                                if (release != null) R.drawable.ic_download else R.drawable.ic_external_link,
+                            ),
                             contentDescription = null,
                             modifier = Modifier.size(22.dp),
                         )
                         Spacer(Modifier.width(12.dp))
                         Text(
-                            text = "Descargar en GitHub",
+                            text = webLabel,
                             style = MaterialTheme.typography.titleMedium.copy(fontSize = 19.sp),
                         )
                     }
