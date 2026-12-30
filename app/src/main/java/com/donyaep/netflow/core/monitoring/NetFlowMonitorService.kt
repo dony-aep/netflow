@@ -1,7 +1,6 @@
 package com.donyaep.netflow.core.monitoring
 
 import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.app.NotificationManager
@@ -19,7 +18,6 @@ import androidx.core.content.ContextCompat
 import com.donyaep.netflow.NetFlowApplication
 import com.donyaep.netflow.core.notification.NetFlowNotificationFactory
 import com.donyaep.netflow.data.model.AppSettings
-import com.donyaep.netflow.data.model.TrafficSnapshot
 import com.donyaep.netflow.data.repository.DailyUsageRepository
 import com.donyaep.netflow.data.repository.SettingsRepository
 import com.donyaep.netflow.data.repository.TrafficStatsRepository
@@ -28,9 +26,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import com.donyaep.netflow.data.model.DataLimitUnit
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -54,6 +55,13 @@ class NetFlowMonitorService : Service() {
     private val wifiManager: WifiManager by lazy {
         applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
     }
+    // Adelanta la muestra siguiente sin esperar a que se cumpla el intervalo.
+    private val sampleNow = Channel<Unit>(Channel.CONFLATED)
+    private val networkTracker by lazy {
+        PhysicalNetworkTracker(connectivityManager) { sampleNow.trySend(Unit) }
+    }
+    // Se asigna en el hilo principal y se consulta también desde serviceScope.
+    @Volatile
     private var monitoringJob: Job? = null
     private var settingsJob: Job? = null
     private var currentSettings: AppSettings = AppSettings()
@@ -76,8 +84,7 @@ class NetFlowMonitorService : Service() {
         override fun onReceive(context: Context, intent: Intent) {
             screenOn = intent.action == Intent.ACTION_SCREEN_ON
             // Al encender la pantalla se publica lo que cambió mientras estuvo apagada.
-            // Sin monitoreo en marcha no hay notificación que actualizar.
-            if (screenOn && monitoringJob != null) serviceScope.launch { updateNotification() }
+            if (screenOn) sampleNow.trySend(Unit)
         }
     }
     private var lastKnownLimitBytes: Long = -1L
@@ -95,6 +102,7 @@ class NetFlowMonitorService : Service() {
             },
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
+        networkTracker.start()
         dataLimitAlertCycleKey = sharedPrefs.getString("dataLimitNotifiedCycle", "") ?: ""
         settingsJob = serviceScope.launch {
             settingsRepository.observeSettings().collect { settings ->
@@ -106,16 +114,18 @@ class NetFlowMonitorService : Service() {
                 }
                 lastKnownLimitBytes = newLimitBytes
                 currentSettings = settings
-                if (monitoringJob != null) {
-                    updateNotification()
-                }
+                updateNotification()
             }
         }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_STOP -> stopMonitoring()
+            ACTION_STOP -> {
+                // Se guarda aquí porque el botón de la notificación no pasa por el controlador.
+                NetFlowMonitorServiceController.persistRestoreAfterBoot(this, false)
+                stopMonitoring()
+            }
             ACTION_RESET_TODAY -> resetTodayStats()
             ACTION_START, null -> startMonitoring()
         }
@@ -126,7 +136,9 @@ class NetFlowMonitorService : Service() {
 
     override fun onDestroy() {
         unregisterReceiver(screenReceiver)
+        networkTracker.stop()
         monitoringJob?.cancel()
+        monitoringJob = null
         settingsJob?.cancel()
         MonitoringStateStore.reset()
         serviceScope.cancel()
@@ -139,7 +151,6 @@ class NetFlowMonitorService : Service() {
         }
 
         val initialNetworkType = currentNetworkType()
-        accountant.start(trafficStatsRepository.readSnapshot(), SystemClock.elapsedRealtime(), initialNetworkType)
         val currentWifiSsid = currentWifiSsid(initialNetworkType)
         MonitoringStateStore.update {
             it.copy(
@@ -154,11 +165,8 @@ class NetFlowMonitorService : Service() {
         )
 
         monitoringJob = serviceScope.launch {
-            val todayUsage = dailyUsageRepository.getTodayUsage()
-            todayDownloadBytes = todayUsage.totalReceivedBytes
-            todayUploadBytes = todayUsage.totalSentBytes
-            todayWifiTotalBytes = todayUsage.wifiTotalBytes
-            todayMobileTotalBytes = todayUsage.mobileTotalBytes
+            startAccountant()
+            loadTodayTotals()
             MonitoringStateStore.update {
                 it.copy(
                     todayDownloadBytes = todayDownloadBytes,
@@ -170,47 +178,58 @@ class NetFlowMonitorService : Service() {
             updateNotification()
 
             while (isActive) {
-                val snapshot = trafficStatsRepository.readSnapshot()
-                publishMonitoringState(snapshot)
+                publishMonitoringState()
                 updateNotification()
-                delay(POLL_INTERVAL_MS)
+                val intervalMs = if (screenOn) SCREEN_ON_INTERVAL_MS else SCREEN_OFF_INTERVAL_MS
+                withTimeoutOrNull(intervalMs) { sampleNow.receive() }
             }
         }
     }
 
-    private fun stopMonitoring() {
-        monitoringJob?.cancel()
-        monitoringJob = null
-        clearRuntimeState()
-        MonitoringStateStore.reset()
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
+    private fun startAccountant() {
+        val networkType = currentNetworkType()
+        accountant.start(
+            trafficStatsRepository.readSnapshot(networkTracker.networks, networkType),
+            SystemClock.elapsedRealtime(),
+            networkType,
+        )
     }
 
-    private suspend fun publishMonitoringState(snapshot: TrafficSnapshot) {
-        val nowElapsedRealtime = SystemClock.elapsedRealtime()
+    private suspend fun loadTodayTotals() {
+        val usage = dailyUsageRepository.getTodayUsage()
+        todayDownloadBytes = usage.totalReceivedBytes
+        todayUploadBytes = usage.totalSentBytes
+        todayWifiTotalBytes = usage.wifiTotalBytes
+        todayMobileTotalBytes = usage.mobileTotalBytes
+    }
+
+    private fun stopMonitoring() {
+        val job = monitoringJob
+        monitoringJob = null
+        serviceScope.launch {
+            // Una muestra a medias volvería a publicar la notificación después de quitarla.
+            job?.cancelAndJoin()
+            withContext(Dispatchers.Main) {
+                // Si entretanto se pulsó «Iniciar», ya hay otro monitoreo en marcha.
+                if (monitoringJob != null) return@withContext
+                clearRuntimeState()
+                MonitoringStateStore.reset()
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            }
+        }
+    }
+
+    private suspend fun publishMonitoringState() {
         val networkType = currentNetworkType()
+        val snapshot = trafficStatsRepository.readSnapshot(networkTracker.networks, networkType)
+        val nowElapsedRealtime = SystemClock.elapsedRealtime()
 
         val currentDate = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
         if (currentDate != lastDate) {
+            // La muestra que cruza la medianoche se apunta entera al día nuevo.
             lastDate = currentDate
-            val newDayUsage = dailyUsageRepository.getTodayUsage()
-            todayDownloadBytes = newDayUsage.totalReceivedBytes
-            todayUploadBytes = newDayUsage.totalSentBytes
-            todayWifiTotalBytes = newDayUsage.wifiTotalBytes
-            todayMobileTotalBytes = newDayUsage.mobileTotalBytes
-            accountant.rebase(snapshot, nowElapsedRealtime)
-            MonitoringStateStore.update {
-                it.copy(
-                    todayDownloadBytes = todayDownloadBytes,
-                    todayUploadBytes = todayUploadBytes,
-                    todayWifiTotalBytes = todayWifiTotalBytes,
-                    todayMobileTotalBytes = todayMobileTotalBytes,
-                    downloadSpeedBytesPerSecond = 0,
-                    uploadSpeedBytesPerSecond = 0,
-                )
-            }
-            return
+            loadTodayTotals()
         }
         val wifiSsid = currentWifiSsid(networkType)
         val sample = accountant.onSample(snapshot, nowElapsedRealtime, networkType)
@@ -245,13 +264,7 @@ class NetFlowMonitorService : Service() {
 
     private fun currentNetworkType(): NetworkType {
         val capabilities = connectivityManager.getNetworkCapabilities(connectivityManager.activeNetwork)
-            ?: return NetworkType.None
-
-        return when {
-            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> NetworkType.Wifi
-            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> NetworkType.Mobile
-            else -> NetworkType.None
-        }
+        return capabilities?.toNetworkType() ?: NetworkType.None
     }
 
     private fun currentWifiSsid(networkType: NetworkType): String? {
@@ -305,8 +318,8 @@ class NetFlowMonitorService : Service() {
             dailyUsageRepository.resetTodayUsage()
             clearRuntimeState()
             cycleMobileKey = ""
+            startAccountant()
             val networkTypeNow = currentNetworkType()
-            accountant.start(trafficStatsRepository.readSnapshot(), SystemClock.elapsedRealtime(), networkTypeNow)
             MonitoringStateStore.update {
                 it.copy(
                     isRunning = monitoringJob != null,
@@ -325,7 +338,7 @@ class NetFlowMonitorService : Service() {
 
     private fun updateNotification() {
         // Con la pantalla apagada nadie ve la notificación; se pone al día al encenderla.
-        if (!screenOn) return
+        if (!screenOn || monitoringJob == null) return
         val state = MonitoringStateStore.state.value
         val key = NetFlowNotificationFactory.contentKey(state, currentSettings)
         if (key == lastNotificationKey) return
@@ -373,7 +386,8 @@ class NetFlowMonitorService : Service() {
         const val ACTION_START = "com.donyaep.netflow.action.START_MONITOR"
         const val ACTION_STOP = "com.donyaep.netflow.action.STOP_MONITOR"
         const val ACTION_RESET_TODAY = "com.donyaep.netflow.action.RESET_TODAY"
-        private const val POLL_INTERVAL_MS = 2_000L
+        private const val SCREEN_ON_INTERVAL_MS = 1_000L
+        private const val SCREEN_OFF_INTERVAL_MS = 15_000L
         private const val SPEED_BUFFER_SIZE = 3
     }
 }

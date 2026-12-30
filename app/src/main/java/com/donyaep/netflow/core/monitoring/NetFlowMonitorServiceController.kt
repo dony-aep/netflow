@@ -23,21 +23,22 @@ object NetFlowMonitorServiceController {
     }
 
     fun stop(context: Context) {
-        persistRestoreAfterBoot(context, false)
         val intent = Intent(context, NetFlowMonitorService::class.java).apply {
             action = NetFlowMonitorService.ACTION_STOP
         }
         context.startService(intent)
     }
 
+    /** Pone a cero lo que el servicio lleva en memoria. En pausa no hay nada que reiniciar. */
     fun resetToday(context: Context) {
+        if (!MonitoringStateStore.state.value.isRunning) return
         val intent = Intent(context, NetFlowMonitorService::class.java).apply {
             action = NetFlowMonitorService.ACTION_RESET_TODAY
         }
         context.startService(intent)
     }
 
-    private fun persistRestoreAfterBoot(context: Context, enabled: Boolean) {
+    fun persistRestoreAfterBoot(context: Context, enabled: Boolean) {
         val appContext = context.applicationContext
         val settingsRepository = (appContext as NetFlowApplication).appContainer.settingsRepository
         CoroutineScope(Dispatchers.IO).launch {

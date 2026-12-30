@@ -54,13 +54,6 @@ interface DailyUsageDao {
     }
 
     @Query("""
-        SELECT COALESCE(SUM(wifiReceived + wifiSent + mobileReceived + mobileSent), 0)
-        FROM daily_usage
-        WHERE date >= :startDate AND date <= :endDate
-    """)
-    suspend fun sumTotalBytesBetween(startDate: String, endDate: String): Long
-
-    @Query("""
         SELECT COALESCE(SUM(mobileReceived + mobileSent), 0)
         FROM daily_usage
         WHERE date >= :startDate AND date <= :endDate

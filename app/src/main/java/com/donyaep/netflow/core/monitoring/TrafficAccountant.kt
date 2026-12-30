@@ -1,5 +1,6 @@
 package com.donyaep.netflow.core.monitoring
 
+import com.donyaep.netflow.data.model.InterfaceCounters
 import com.donyaep.netflow.data.model.TrafficSnapshot
 
 /**
@@ -22,77 +23,79 @@ class TrafficAccountant(private val speedBufferSize: Int = 3) {
 
     private val downloadSpeedBuffer = ArrayDeque<Long>()
     private val uploadSpeedBuffer = ArrayDeque<Long>()
-    private var lastSnapshot: TrafficSnapshot? = null
-    private var lastElapsedMs: Long = 0L
+
+    // Conserva las interfaces desconectadas: al volver, su diferencia incluye lo que pasó por
+    // ellas entre la última muestra y el corte.
+    private val lastCounters = HashMap<String, InterfaceCounters>()
+    private var lastElapsedMs: Long? = null
     private var lastNetworkType: NetworkType = NetworkType.None
 
     /** Fija el punto de partida al empezar a monitorear o tras reiniciar los contadores. */
     fun start(snapshot: TrafficSnapshot, elapsedMs: Long, networkType: NetworkType) {
         clear()
-        lastSnapshot = snapshot
+        snapshot.interfaces.forEach { lastCounters[it.name] = it }
         lastElapsedMs = elapsedMs
         lastNetworkType = networkType
-    }
-
-    /** Mueve el punto de partida sin contar nada. Se usa al cambiar de día. */
-    fun rebase(snapshot: TrafficSnapshot, elapsedMs: Long) {
-        lastSnapshot = snapshot
-        lastElapsedMs = elapsedMs
-        downloadSpeedBuffer.clear()
-        uploadSpeedBuffer.clear()
     }
 
     fun clear() {
         downloadSpeedBuffer.clear()
         uploadSpeedBuffer.clear()
-        lastSnapshot = null
-        lastElapsedMs = 0L
+        lastCounters.clear()
+        lastElapsedMs = null
         lastNetworkType = NetworkType.None
     }
 
+    /** [networkType] es la red activa. Los bytes se atribuyen a la red de cada interfaz. */
     fun onSample(snapshot: TrafficSnapshot, elapsedMs: Long, networkType: NetworkType): Sample {
-        val previous = lastSnapshot
-        val intervalMs = elapsedMs - lastElapsedMs
-        val networkChanged = networkType != lastNetworkType
+        val intervalMs = lastElapsedMs?.let { elapsedMs - it }
+        // Un intervalo tan corto daría una velocidad disparatada. La base no se mueve, así que
+        // esos bytes entran en la muestra siguiente.
+        if (intervalMs != null && intervalMs <= MIN_INTERVAL_MS) return speedOnly()
+
         var sample = Sample()
-
-        if (previous != null && intervalMs > 100L) {
-            val rxDelta = (snapshot.totalRxBytes - previous.totalRxBytes).coerceAtLeast(0L)
-            val txDelta = (snapshot.totalTxBytes - previous.totalTxBytes).coerceAtLeast(0L)
-
-            // Todo el intervalo se atribuye a la red activa ahora. Separar WiFi de móvil
-            // restando contadores inflaba los valores al cambiar de red.
-            sample = when (networkType) {
-                NetworkType.Wifi -> Sample(wifiRxDelta = rxDelta, wifiTxDelta = txDelta)
-                NetworkType.Mobile -> Sample(mobileRxDelta = rxDelta, mobileTxDelta = txDelta)
-                NetworkType.None -> Sample()
+        for (current in snapshot.interfaces) {
+            // Una interfaz nueva solo fija su base: su contador viene de antes de monitorear.
+            val previous = lastCounters.put(current.name, current) ?: continue
+            val rx = (current.rxBytes - previous.rxBytes).coerceAtLeast(0L)
+            val tx = (current.txBytes - previous.txBytes).coerceAtLeast(0L)
+            sample = when (current.networkType) {
+                NetworkType.Wifi ->
+                    sample.copy(wifiRxDelta = sample.wifiRxDelta + rx, wifiTxDelta = sample.wifiTxDelta + tx)
+                NetworkType.Mobile ->
+                    sample.copy(mobileRxDelta = sample.mobileRxDelta + rx, mobileTxDelta = sample.mobileTxDelta + tx)
+                NetworkType.None -> sample
             }
+        }
 
-            // La velocidad solo tiene sentido con la red estable y con conexión.
-            if (!networkChanged && networkType != NetworkType.None) {
-                push(downloadSpeedBuffer, (rxDelta * 1000L) / intervalMs)
-                push(uploadSpeedBuffer, (txDelta * 1000L) / intervalMs)
-                sample = sample.copy(
-                    downloadSpeed = downloadSpeedBuffer.sum() / downloadSpeedBuffer.size,
-                    uploadSpeed = uploadSpeedBuffer.sum() / uploadSpeedBuffer.size,
-                )
-            } else {
-                downloadSpeedBuffer.clear()
-                uploadSpeedBuffer.clear()
-            }
+        // La velocidad solo tiene sentido con la red estable y con conexión.
+        if (intervalMs != null && networkType == lastNetworkType && networkType != NetworkType.None) {
+            push(downloadSpeedBuffer, sample.totalRxDelta * 1000L / intervalMs)
+            push(uploadSpeedBuffer, sample.totalTxDelta * 1000L / intervalMs)
         } else {
             downloadSpeedBuffer.clear()
             uploadSpeedBuffer.clear()
         }
 
-        lastSnapshot = snapshot
         lastElapsedMs = elapsedMs
         lastNetworkType = networkType
-        return sample
+        val speed = speedOnly()
+        return sample.copy(downloadSpeed = speed.downloadSpeed, uploadSpeed = speed.uploadSpeed)
     }
+
+    private fun speedOnly() = Sample(
+        downloadSpeed = downloadSpeedBuffer.averageOrZero(),
+        uploadSpeed = uploadSpeedBuffer.averageOrZero(),
+    )
+
+    private fun ArrayDeque<Long>.averageOrZero(): Long = if (isEmpty()) 0L else sum() / size
 
     private fun push(buffer: ArrayDeque<Long>, value: Long) {
         buffer.addLast(value)
         if (buffer.size > speedBufferSize) buffer.removeFirst()
+    }
+
+    private companion object {
+        const val MIN_INTERVAL_MS = 100L
     }
 }
