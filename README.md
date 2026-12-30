@@ -8,22 +8,23 @@ Desarrollada en **Kotlin** con **Jetpack Compose** y **Material 3 Expressive**.
 
 <p align="center">
   <img src="docs/screenshots/home-screen.png" width="250" alt="Inicio"/>
+  <img src="docs/screenshots/speed-test-screen.png" width="250" alt="Test de velocidad"/>
   <img src="docs/screenshots/history-screen.png" width="250" alt="Historial"/>
-  <img src="docs/screenshots/day-detail-screen.png" width="250" alt="Detalle de un día"/>
 </p>
 
-| Inicio | Historial | Detalle de un día |
-|:------:|:---------:|:-----------------:|
-| Velocidad en vivo y consumo de hoy | El mes en un calendario, con el día más alto | Bajada, subida y reparto entre WiFi y móvil |
+| Inicio | Test de velocidad | Historial |
+|:------:|:-----------------:|:---------:|
+| Velocidad en vivo, consumo de hoy y límite | Bajada, subida y latencia de la conexión | El mes en un calendario, con el día más alto |
 
 <p align="center">
+  <img src="docs/screenshots/day-detail-screen.png" width="250" alt="Detalle de un día"/>
+  <img src="docs/screenshots/live-apps-screen.png" width="250" alt="Apps gastando internet"/>
   <img src="docs/screenshots/settings-screen.png" width="250" alt="Ajustes"/>
-  <img src="docs/screenshots/update-screen.png" width="250" alt="Actualizaciones"/>
 </p>
 
-| Ajustes | Actualizaciones |
-|:-------:|:---------------:|
-| Tema, unidad de velocidad y límite de datos | Versión instalada y última publicada en GitHub |
+| Detalle de un día | Apps gastando internet | Ajustes |
+|:-----------------:|:----------------------:|:-------:|
+| Reparto entre WiFi y móvil, y consumo de cada app | Velocidad de cada app en este momento | Tema, unidad de velocidad y límite de datos |
 
 Las capturas usan datos de demostración.
 
