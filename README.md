@@ -100,6 +100,7 @@ app/src/main/java/com/donyaep/netflow/
 ├── core/
 │   ├── monitoring/       # Servicio, contabilidad del tráfico, ciclo de facturación, arranque tras reinicio
 │   ├── notification/     # Notificación e icono de velocidad
+│   ├── speedtest/        # Cliente ndt7 y estabilidad de la conexión
 │   ├── usage/            # Acceso a datos de uso y velocidad por app
 │   └── update/           # Consulta a GitHub Releases
 ├── data/
@@ -107,9 +108,9 @@ app/src/main/java/com/donyaep/netflow/
 │   ├── model/            # AppSettings, AppUsage, DailyUsage, SpeedTestResult, TrafficSnapshot
 │   └── repository/       # Repositorios de ajustes, consumo diario, consumo por app, tests de velocidad y tráfico
 └── ui/
-    ├── components/       # Figura de pulso, reparto WiFi/móvil y filas compartidas
+    ├── components/       # Figura de pulso, reparto WiFi/móvil, filas y ventanas compartidas
     ├── navigation/       # NavHost y destinos
-    ├── screens/          # Inicio, Historial, Ajustes, Permisos y batería, Actualizaciones, Acerca de
+    ├── screens/          # Inicio, Test de velocidad, Historial, Ajustes, Permisos y batería, Actualizaciones, Ayuda, Acerca de, Licencias
     └── theme/            # Color, Shape, Type, Theme
 ```
 
