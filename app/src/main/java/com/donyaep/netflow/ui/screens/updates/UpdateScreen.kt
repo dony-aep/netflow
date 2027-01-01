@@ -16,12 +16,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -50,6 +53,7 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -60,7 +64,9 @@ import com.donyaep.netflow.core.update.GitHubUpdateService
 import com.donyaep.netflow.core.update.ReleaseInfo
 import com.donyaep.netflow.core.update.UpdateCheckStatus
 import com.donyaep.netflow.core.update.UpdateError
+import com.donyaep.netflow.ui.components.CappedFontScale
 import com.donyaep.netflow.ui.components.PulseControlHeight
+import com.donyaep.netflow.ui.components.PulseControlLabel
 import com.donyaep.netflow.ui.components.PulseLeadingShapes
 import com.donyaep.netflow.ui.components.PulseSingleShapes
 import com.donyaep.netflow.ui.components.PulseTrailingShapes
@@ -137,7 +143,8 @@ fun UpdateScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 16.dp),
+                    .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 16.dp)
+                    .height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 if (webLabel != null) {
@@ -146,7 +153,7 @@ fun UpdateScreen(
                         shapes = PulseLeadingShapes,
                         modifier = Modifier
                             .weight(1f)
-                            .height(PulseControlHeight),
+                            .heightIn(min = PulseControlHeight),
                     ) {
                         Icon(
                             imageVector = ImageVector.vectorResource(
@@ -156,15 +163,14 @@ fun UpdateScreen(
                             modifier = Modifier.size(22.dp),
                         )
                         Spacer(Modifier.width(12.dp))
-                        Text(
-                            text = webLabel,
-                            style = MaterialTheme.typography.titleMedium.copy(fontSize = 19.sp),
-                        )
+                        PulseControlLabel(webLabel)
                     }
                     FilledTonalIconButton(
                         onClick = viewModel::checkForUpdates,
                         shapes = PulseTrailingShapes,
-                        modifier = Modifier.size(PulseControlHeight),
+                        modifier = Modifier
+                            .width(PulseControlHeight)
+                            .fillMaxHeight(),
                     ) {
                         Icon(
                             imageVector = ImageVector.vectorResource(R.drawable.ic_refresh_cw),
@@ -179,7 +185,7 @@ fun UpdateScreen(
                         shapes = PulseSingleShapes,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(PulseControlHeight),
+                            .heightIn(min = PulseControlHeight),
                     ) {
                         Icon(
                             imageVector = ImageVector.vectorResource(R.drawable.ic_refresh_cw),
@@ -187,10 +193,7 @@ fun UpdateScreen(
                             modifier = Modifier.size(22.dp),
                         )
                         Spacer(Modifier.width(12.dp))
-                        Text(
-                            text = if (state.isChecking) "Buscando…" else "Buscar de nuevo",
-                            style = MaterialTheme.typography.titleMedium.copy(fontSize = 19.sp),
-                        )
+                        PulseControlLabel(if (state.isChecking) "Buscando…" else "Buscar de nuevo")
                     }
                 }
             }
@@ -293,7 +296,13 @@ private fun UpdateHero(state: UpdateUiState, release: ReleaseInfo?, failed: Bool
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    Text(label, style = MaterialTheme.typography.titleMedium, color = content)
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = content,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 24.dp),
+                    )
                     val fontSize = when {
                         version.length <= 6 -> 60.sp
                         version.length == 7 -> 52.sp
@@ -333,14 +342,16 @@ private fun UpdateHero(state: UpdateUiState, release: ReleaseInfo?, failed: Bool
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Tienes la", style = MaterialTheme.typography.labelMedium, color = cs.onSurface)
-                        Text(
-                            text = "v${state.currentVersion}",
-                            style = MaterialTheme.typography.titleLarge.copy(fontFamily = AppCodeFontFamily),
-                            fontWeight = FontWeight.Bold,
-                            color = cs.onSurface,
-                        )
+                    CappedFontScale(max = small / 100.dp) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("Tienes la", style = MaterialTheme.typography.labelMedium, color = cs.onSurface)
+                            Text(
+                                text = "v${state.currentVersion}",
+                                style = MaterialTheme.typography.titleLarge.copy(fontFamily = AppCodeFontFamily),
+                                fontWeight = FontWeight.Bold,
+                                color = cs.onSurface,
+                            )
+                        }
                     }
                 }
             }

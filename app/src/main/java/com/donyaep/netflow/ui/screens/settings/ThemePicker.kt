@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.donyaep.netflow.R
 import com.donyaep.netflow.data.model.ThemeMode
 import com.donyaep.netflow.data.model.displayName
+import com.donyaep.netflow.ui.components.CappedFontScale
 import com.donyaep.netflow.ui.components.pulseShape
 import com.donyaep.netflow.ui.components.rememberCookie12Morph
 import com.donyaep.netflow.ui.components.rememberCookie9Morph
@@ -46,27 +48,39 @@ import com.donyaep.netflow.ui.theme.netFlowColorScheme
 
 private val PreviewWidth = 66.dp
 private val PreviewHeight = 100.dp
+private val TileSpacing = 8.dp
+private val TilePadding = 8.dp
+
+// «Automático», la etiqueta más larga, mide 77 dp con la letra del sistema al 100 %.
+private val LongestLabelWidth = 80.dp
 
 /** Los tres temas con una miniatura de Inicio en cada uno. El elegido se aplica al tocarlo. */
 @Composable
 fun ThemePicker(selected: ThemeMode, onSelect: (ThemeMode) -> Unit) {
     val light = netFlowColorScheme(darkTheme = false)
     val dark = netFlowColorScheme(darkTheme = true)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        ThemeMode.entries.forEach { mode ->
-            ThemeTile(
-                mode = mode,
-                selected = mode == selected,
-                onClick = { onSelect(mode) },
-                light = light,
-                dark = dark,
-                modifier = Modifier.weight(1f),
-            )
+    BoxWithConstraints {
+        val count = ThemeMode.entries.size
+        val labelWidth = (maxWidth - TileSpacing * (count - 1)) / count - TilePadding * 2
+        // El mismo tope en las tres tarjetas, para que sus etiquetas queden del mismo tamaño.
+        CappedFontScale(max = labelWidth / LongestLabelWidth) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(TileSpacing),
+            ) {
+                ThemeMode.entries.forEach { mode ->
+                    ThemeTile(
+                        mode = mode,
+                        selected = mode == selected,
+                        onClick = { onSelect(mode) },
+                        light = light,
+                        dark = dark,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
         }
     }
 }
@@ -102,7 +116,7 @@ private fun ThemeTile(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = 8.dp, end = 8.dp, top = 14.dp, bottom = 12.dp),
+                    .padding(start = TilePadding, end = TilePadding, top = 14.dp, bottom = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {

@@ -13,6 +13,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -77,6 +78,7 @@ import androidx.compose.ui.unit.sp
 import com.donyaep.netflow.R
 import com.donyaep.netflow.data.model.AppSettings
 import com.donyaep.netflow.data.model.DataLimitUnit
+import com.donyaep.netflow.ui.components.CappedFontScale
 import com.donyaep.netflow.ui.components.PulseSingleShapes
 import com.donyaep.netflow.ui.components.PulseTile
 import com.donyaep.netflow.ui.components.tileShape
@@ -89,6 +91,9 @@ private const val DAYS_PER_ROW = 7
 private const val MAX_DIGITS = 5
 
 private val PresetsGb = listOf(2.0, 5.0, 10.0, 20.0, 50.0)
+
+// «50 GB», la opción más larga, mide 41 dp con la letra del sistema al 100 %. El resto es margen.
+private val LongestPresetWidth = 46.dp
 
 private val StepperShapes = IconButtonShapes(
     shape = RoundedCornerShape(18.dp),
@@ -252,23 +257,30 @@ private fun AmountRow(
 @Composable
 private fun Presets(limit: DataLimit?, onSelect: (DataLimit) -> Unit) {
     val focusManager = LocalFocusManager.current
-    Row(
-        modifier = Modifier.padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-    ) {
-        PresetsGb.forEachIndexed { index, value ->
-            val preset = DataLimit(value, DataLimitUnit.GB)
-            ToggleButton(
-                checked = limit == preset,
-                onCheckedChange = {
-                    focusManager.clearFocus()
-                    onSelect(preset)
-                },
-                shapes = connectedShapes(index, PresetsGb.size),
-                contentPadding = PaddingValues(),
-                modifier = Modifier.weight(1f),
+    BoxWithConstraints {
+        val count = PresetsGb.size
+        val presetWidth = (maxWidth - ButtonGroupDefaults.ConnectedSpaceBetween * (count - 1)) / count
+        // Un ancho menor que el previsto no reduce la letra por debajo del 100 %.
+        CappedFontScale(max = (presetWidth / LongestPresetWidth).coerceAtLeast(1f)) {
+            Row(
+                modifier = Modifier.padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
             ) {
-                Text("${formatLimit(value)} GB", maxLines = 1)
+                PresetsGb.forEachIndexed { index, value ->
+                    val preset = DataLimit(value, DataLimitUnit.GB)
+                    ToggleButton(
+                        checked = limit == preset,
+                        onCheckedChange = {
+                            focusManager.clearFocus()
+                            onSelect(preset)
+                        },
+                        shapes = connectedShapes(index, PresetsGb.size),
+                        contentPadding = PaddingValues(),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("${formatLimit(value)} GB", maxLines = 1)
+                    }
+                }
             }
         }
     }

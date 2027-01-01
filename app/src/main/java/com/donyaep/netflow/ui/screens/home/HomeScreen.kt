@@ -20,12 +20,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -57,12 +61,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -72,8 +78,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.donyaep.netflow.R
 import com.donyaep.netflow.core.monitoring.NetFlowMonitorServiceController
 import com.donyaep.netflow.core.monitoring.NetworkType
+import com.donyaep.netflow.ui.components.CappedFontScale
 import com.donyaep.netflow.ui.components.NetworkSplit
 import com.donyaep.netflow.ui.components.PulseControlHeight
+import com.donyaep.netflow.ui.components.PulseControlLabel
 import com.donyaep.netflow.ui.components.PulseDialog
 import com.donyaep.netflow.ui.components.PulseLeadingShapes
 import com.donyaep.netflow.ui.components.PulseTile
@@ -366,160 +374,191 @@ private fun PulseHero(state: HomeUiState, onOpenSpeedTest: () -> Unit) {
         val small = big * 0.475f
         val start = (maxWidth - big * 0.6625f - small) / 2
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(big * 0.744f + small),
+        HeroLayout(
+            freeWidth = start + big * 0.6625f,
+            action = {
+                FilledTonalButton(
+                    onClick = onOpenSpeedTest,
+                    shapes = ButtonDefaults.shapes(),
+                    contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight, hasStartIcon = true),
+                ) {
+                    Icon(
+                        ImageVector.vectorResource(R.drawable.ic_gauge),
+                        contentDescription = null,
+                        modifier = Modifier.size(ButtonDefaults.IconSize),
+                    )
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text("Probar velocidad")
+                }
+            },
         ) {
-            // Ocupa la esquina que las dos formas dejan libre.
-            FilledTonalButton(
-                onClick = onOpenSpeedTest,
-                shapes = ButtonDefaults.shapes(),
-                contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight, hasStartIcon = true),
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(start = 16.dp),
-            ) {
-                Icon(
-                    ImageVector.vectorResource(R.drawable.ic_gauge),
-                    contentDescription = null,
-                    modifier = Modifier.size(ButtonDefaults.IconSize),
-                )
-                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                Text("Probar velocidad")
-            }
-
             Box(
                 modifier = Modifier
-                    .offset(x = start)
-                    .size(big),
-                contentAlignment = Alignment.Center,
+                    .fillMaxWidth()
+                    .height(big * 0.744f + small),
             ) {
                 Box(
                     modifier = Modifier
-                        .matchParentSize()
-                        .pulseShape(
-                            morph = if (showOfflineMorph) offlineMorph else downloadMorph,
-                            level = { abs(downloadAxis.value) },
-                            color = {
-                                val axis = downloadAxis.value.coerceIn(-1f, 1f)
-                                val active = if (axis < 0f) cs.errorContainer else cs.primaryContainer
-                                lerp(cs.surfaceContainerHigh, active, abs(axis))
-                            },
-                        ),
-                )
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        if (isLive) {
-                            Icon(
-                                imageVector = ImageVector.vectorResource(R.drawable.ic_arrow_down),
-                                contentDescription = null,
-                                tint = bigContent,
-                                modifier = Modifier.size(20.dp),
+                        .offset(x = start)
+                        .size(big),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .pulseShape(
+                                morph = if (showOfflineMorph) offlineMorph else downloadMorph,
+                                level = { abs(downloadAxis.value) },
+                                color = {
+                                    val axis = downloadAxis.value.coerceIn(-1f, 1f)
+                                    val active = if (axis < 0f) cs.errorContainer else cs.primaryContainer
+                                    lerp(cs.surfaceContainerHigh, active, abs(axis))
+                                },
+                            ),
+                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            if (isLive) {
+                                Icon(
+                                    imageVector = ImageVector.vectorResource(R.drawable.ic_arrow_down),
+                                    contentDescription = null,
+                                    tint = bigContent,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            Text(
+                                text = when {
+                                    offline -> "Sin conexión"
+                                    isLive -> "Bajando"
+                                    else -> "En pausa"
+                                },
+                                style = MaterialTheme.typography.titleMedium,
+                                color = bigContent,
                             )
                         }
+                        val downloadValue = state.downloadSpeedValue
+                        val fontSize = when {
+                            downloadValue.length <= 3 -> 96.sp
+                            downloadValue.length == 4 -> 80.sp
+                            downloadValue.length == 5 -> 64.sp
+                            else -> 54.sp
+                        }
                         Text(
-                            text = when {
-                                offline -> "Sin conexión"
-                                isLive -> "Bajando"
-                                else -> "En pausa"
-                            },
-                            style = MaterialTheme.typography.titleMedium,
+                            text = downloadValue,
+                            style = MaterialTheme.typography.displayLarge.copy(
+                                fontFamily = AppCodeFontFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = fontSize,
+                                lineHeight = fontSize * 1.08f,
+                                letterSpacing = (-3).sp,
+                            ),
+                            color = bigContent,
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = state.downloadSpeedUnit,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
                             color = bigContent,
                         )
                     }
-                    val downloadValue = state.downloadSpeedValue
-                    val fontSize = when {
-                        downloadValue.length <= 3 -> 96.sp
-                        downloadValue.length == 4 -> 80.sp
-                        downloadValue.length == 5 -> 64.sp
-                        else -> 54.sp
-                    }
-                    Text(
-                        text = downloadValue,
-                        style = MaterialTheme.typography.displayLarge.copy(
-                            fontFamily = AppCodeFontFamily,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = fontSize,
-                            lineHeight = fontSize * 1.08f,
-                            letterSpacing = (-3).sp,
-                        ),
-                        color = bigContent,
-                        maxLines = 1,
-                    )
-                    Text(
-                        text = state.downloadSpeedUnit,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = bigContent,
-                    )
                 }
-            }
 
-            Box(
-                modifier = Modifier
-                    .offset(x = start + big * 0.6625f, y = big * 0.744f)
-                    .size(small),
-                contentAlignment = Alignment.Center,
-            ) {
                 Box(
                     modifier = Modifier
-                        .matchParentSize()
-                        .pulseShape(
-                            morph = uploadMorph,
-                            level = { uploadLevel.value },
-                            color = {
-                                lerp(cs.surfaceContainerHighest, cs.tertiaryContainer, uploadLevel.value.coerceIn(0f, 1f))
-                            },
-                            gapColor = cs.background,
-                        ),
-                )
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Icon(
-                            imageVector = ImageVector.vectorResource(R.drawable.ic_arrow_up),
-                            contentDescription = null,
-                            tint = smallContent,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Text(
-                            text = "Subiendo",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = smallContent,
-                        )
-                    }
-                    val uploadValue = state.uploadSpeedValue
-                    val fontSize = when {
-                        uploadValue.length <= 4 -> 34.sp
-                        uploadValue.length == 5 -> 28.sp
-                        else -> 24.sp
-                    }
-                    Text(
-                        text = uploadValue,
-                        style = MaterialTheme.typography.headlineLarge.copy(
-                            fontFamily = AppCodeFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = fontSize,
-                            lineHeight = fontSize * 1.18f,
-                            letterSpacing = (-1).sp,
-                        ),
-                        color = smallContent,
-                        maxLines = 1,
+                        .offset(x = start + big * 0.6625f, y = big * 0.744f)
+                        .size(small),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .pulseShape(
+                                morph = uploadMorph,
+                                level = { uploadLevel.value },
+                                color = {
+                                    lerp(cs.surfaceContainerHighest, cs.tertiaryContainer, uploadLevel.value.coerceIn(0f, 1f))
+                                },
+                                gapColor = cs.background,
+                            ),
                     )
-                    Text(
-                        text = state.uploadSpeedUnit,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = smallContent,
-                    )
+                    CappedFontScale(max = small / 87.dp) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = ImageVector.vectorResource(R.drawable.ic_arrow_up),
+                                    contentDescription = null,
+                                    tint = smallContent,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = "Subiendo",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = smallContent,
+                                )
+                            }
+                            val uploadValue = state.uploadSpeedValue
+                            val fontSize = when {
+                                uploadValue.length <= 4 -> 34.sp
+                                uploadValue.length == 5 -> 28.sp
+                                else -> 24.sp
+                            }
+                            Text(
+                                text = uploadValue,
+                                style = MaterialTheme.typography.headlineLarge.copy(
+                                    fontFamily = AppCodeFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = fontSize,
+                                    lineHeight = fontSize * 1.18f,
+                                    letterSpacing = (-1).sp,
+                                ),
+                                color = smallContent,
+                                maxLines = 1,
+                            )
+                            Text(
+                                text = state.uploadSpeedUnit,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = smallContent,
+                            )
+                        }
+                    }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Coloca [action] en la esquina inferior izquierda que [shapes] deja libre, de [freeWidth] de ancho.
+ * Con el texto del sistema grande no cabe ahí y pasa debajo de las formas.
+ */
+@Composable
+private fun HeroLayout(
+    freeWidth: Dp,
+    action: @Composable () -> Unit,
+    shapes: @Composable () -> Unit,
+) {
+    Layout(contents = listOf(action, shapes)) { (actionMeasurables, shapesMeasurables), constraints ->
+        val margin = 16.dp.roundToPx()
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val actionPlaceable = actionMeasurables.single().measure(
+            loose.copy(maxWidth = (constraints.maxWidth - margin * 2).coerceAtLeast(0)),
+        )
+        val shapesPlaceable = shapesMeasurables.single().measure(loose)
+        // La burbuja es redonda: 2 dp dentro de su recuadro el botón todavía no la toca.
+        val fitsBeside = margin + actionPlaceable.width <= (freeWidth + 2.dp).roundToPx()
+        val height = shapesPlaceable.height +
+            if (fitsBeside) 0 else 8.dp.roundToPx() + actionPlaceable.height
+        layout(constraints.maxWidth, height) {
+            actionPlaceable.placeRelative(margin, height - actionPlaceable.height)
+            shapesPlaceable.placeRelative(0, 0)
         }
     }
 }
@@ -572,20 +611,27 @@ private fun UsageSection(state: HomeUiState) {
             )
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(
+            modifier = Modifier.height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
             StatTile(
                 icon = ImageVector.vectorResource(R.drawable.ic_arrow_down),
                 label = "Bajado",
                 value = state.todayDownloadLabel,
                 shape = tileShape(bottomStart = !hasLimit),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
             )
             StatTile(
                 icon = ImageVector.vectorResource(R.drawable.ic_arrow_up),
                 label = "Subido",
                 value = state.todayUploadLabel,
                 shape = tileShape(bottomEnd = !hasLimit),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
             )
         }
 
@@ -601,7 +647,7 @@ private fun LimitTile(state: HomeUiState) {
     PulseTile(
         shape = tileShape(bottomStart = true, bottomEnd = true),
     ) {
-        Row(
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 10.dp),
@@ -611,6 +657,7 @@ private fun LimitTile(state: HomeUiState) {
                 text = "Límite móvil",
                 style = MaterialTheme.typography.labelLarge,
                 color = cs.onSurfaceVariant,
+                modifier = Modifier.padding(end = 12.dp),
             )
             Text(
                 text = "${state.cycleMobileLabel} de ${state.dataLimitSummary}",
@@ -648,7 +695,10 @@ private fun ServiceControlSection(
     val haptic = LocalHapticFeedback.current
 
     Row(
-        modifier = modifier.fillMaxWidth(),
+        // Los dos botones comparten alto: el de texto crece con el tamaño de letra del sistema.
+        modifier = modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Button(
@@ -659,7 +709,7 @@ private fun ServiceControlSection(
             shapes = PulseLeadingShapes,
             modifier = Modifier
                 .weight(1f)
-                .height(PulseControlHeight),
+                .heightIn(min = PulseControlHeight),
         ) {
             // Animación de icono + etiqueta al cambiar el estado de monitoreo
             AnimatedContent(
@@ -681,10 +731,7 @@ private fun ServiceControlSection(
                         contentDescription = null,
                         modifier = Modifier.size(22.dp),
                     )
-                    Text(
-                        text = if (monitoring) "Detener monitoreo" else "Iniciar monitoreo",
-                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 19.sp),
-                    )
+                    PulseControlLabel(if (monitoring) "Detener monitoreo" else "Iniciar monitoreo")
                 }
             }
         }
@@ -694,7 +741,9 @@ private fun ServiceControlSection(
                 onResetToday()
             },
             shapes = PulseTrailingShapes,
-            modifier = Modifier.size(PulseControlHeight),
+            modifier = Modifier
+                .width(PulseControlHeight)
+                .fillMaxHeight(),
         ) {
             Icon(
                 imageVector = ImageVector.vectorResource(R.drawable.ic_rotate_ccw),

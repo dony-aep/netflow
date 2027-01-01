@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -128,6 +129,8 @@ fun SettingsScreen(
                             trailing = {
                                 SpeedUnitSelector(selected = settings.speedUnit, onSelect = viewModel::setSpeedUnit)
                             },
+                            // Con la letra grande, el selector deja al título sin sitio y parte «Velocidad».
+                            trailingBelow = LocalDensity.current.fontScale > 1.2f,
                         )
                         PulseRow(
                             onClick = viewModel::toggleHideOnLockscreen,

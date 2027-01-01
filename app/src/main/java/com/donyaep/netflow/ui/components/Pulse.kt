@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ButtonShapes
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -27,6 +29,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.toPath
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
@@ -42,9 +45,12 @@ import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
@@ -97,6 +103,16 @@ fun Modifier.pulseShape(
     }
 }
 
+/** Para el texto de una forma pequeña: la forma no crece con la letra del sistema y, pasado [max], se saldría. */
+@Composable
+fun CappedFontScale(max: Float, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(
+        LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(max)),
+        content = content,
+    )
+}
+
 /**
  * Ángulo que avanza mientras [running], para leerlo dentro de `graphicsLayer`. Obliga a dibujar
  * todos los fotogramas y en un teléfono modesto ocupa un núcleo entero: solo para esperas cortas.
@@ -135,6 +151,17 @@ val PulseSingleShapes = ButtonShapes(
     shape = RoundedCornerShape(36.dp),
     pressedShape = RoundedCornerShape(24.dp),
 )
+
+/** Con dos líneas como máximo, la letra se reduce antes que partir una palabra. */
+@Composable
+fun PulseControlLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleMedium.copy(fontSize = 19.sp),
+        maxLines = 2,
+        autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 19.sp, stepSize = 0.5.sp),
+    )
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Bloques conectados
@@ -191,6 +218,8 @@ fun StatTile(
             text = value,
             style = MaterialTheme.typography.titleMedium.copy(fontFamily = AppCodeFontFamily),
             fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 16.sp, stepSize = 0.5.sp),
         )
     }
 }
@@ -259,7 +288,7 @@ fun NetworkSplit(
                 }
             }
         }
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -267,6 +296,7 @@ fun NetworkSplit(
                 text = "WiFi $wifiLabel",
                 style = MaterialTheme.typography.bodyMedium,
                 color = cs.secondary,
+                modifier = Modifier.padding(end = 12.dp),
             )
             Text(
                 text = "Móvil $mobileLabel",
@@ -284,7 +314,8 @@ fun NetworkSplit(
 /**
  * Fila [index] de un grupo de [count]. Sin [trailing] lleva una flecha a la derecha. [selected]
  * la marca como la opción elegida del grupo. Dentro de una hoja inferior conviene otro
- * [container], porque el de por defecto se confunde con el fondo.
+ * [container], porque el de por defecto se confunde con el fondo. Con [trailingBelow], [trailing] va
+ * debajo del título en vez de a su derecha.
  */
 @Composable
 fun PulseRow(
@@ -298,6 +329,7 @@ fun PulseRow(
     selected: Boolean = false,
     container: Color = MaterialTheme.colorScheme.surfaceContainer,
     trailing: @Composable (() -> Unit)? = null,
+    trailingBelow: Boolean = false,
 ) {
     val cs = MaterialTheme.colorScheme
     SegmentedListItem(
@@ -316,7 +348,7 @@ fun PulseRow(
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
         leadingContent = { Icon(icon, contentDescription = null) },
         supportingContent = supporting?.let { { Text(it) } },
-        trailingContent = trailing ?: {
+        trailingContent = if (trailingBelow) null else trailing ?: {
             Icon(
                 imageVector = ImageVector.vectorResource(R.drawable.ic_chevron_right),
                 contentDescription = null,
@@ -325,6 +357,9 @@ fun PulseRow(
             )
         },
     ) {
-        Text(title)
+        Column {
+            Text(title)
+            if (trailingBelow) trailing?.invoke()
+        }
     }
 }
