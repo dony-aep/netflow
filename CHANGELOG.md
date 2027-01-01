@@ -5,6 +5,12 @@ Todos los cambios relevantes de este proyecto se documentarán en este archivo.
 El formato está basado en [Keep a Changelog],
 y este proyecto sigue [Semantic Versioning].
 
+## [2.2.2] - 2027-01-01
+
+### Corregido
+
+- Inicio, Ajustes y Actualizaciones se leen bien con el texto del sistema grande, hasta el 200 %. Antes había botones cortados y palabras partidas, y la burbuja de subida tapaba «Probar velocidad».
+
 ## [2.2.1] - 2026-12-29
 
 ### Cambiado
@@ -207,6 +213,7 @@ y este proyecto sigue [Semantic Versioning].
 
 [Keep a Changelog]: https://keepachangelog.com/en/1.1.0/
 [Semantic Versioning]: https://semver.org/spec/v2.0.0.html
+[2.2.2]: https://github.com/dony-aep/netflow/compare/v2.2.1...v2.2.2
 [2.2.1]: https://github.com/dony-aep/netflow/compare/v2.2.0...v2.2.1
 [2.2.0]: https://github.com/dony-aep/netflow/compare/v2.1.1...v2.2.0
 [2.1.1]: https://github.com/dony-aep/netflow/compare/v2.1.0...v2.1.1
